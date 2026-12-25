@@ -35,6 +35,7 @@
     },
     '2.1.3':{'1-5':'计算四分位距 IQR = Q3 - Q1，供下方 1.5 倍 IQR 异常值筛选使用。'},
     '2.1.5':{
+      '1-5':'原始 Your age 列为 "19 to 25" 等区间文本，需先用 .astype(str).str.extract(r"(\\d+)")[0]（或 .str.split().str[0]）提取起始年龄数字，再用 pd.to_numeric(..., errors="coerce") 转为数值。',
       '1-6':'在非法年龄和负数年龄已被移除后，将 Your age 列转换为整数类型。',
       '1-8':'使用 LabelEncoder 将健身水平这一类别列编码为整数标签；这里不是 MinMax 数值归一化。'
     },
@@ -48,7 +49,7 @@
     '2.2.4':{'1-13':'计算 y_test 与 y_pred 的 R² 并写入线性回归报告。','1-18':'计算 y_test 与 y_pred_xg 的 R² 并写入 XGBoost 报告。'},
     '2.2.5':{'1-13':'计算 y_test 与 y_pred 的平均绝对误差 MAE 并写入报告。','1-14':'计算 y_test 与 y_pred 的 R² 并写入报告。'},
     '3.2.2':{'1-5':'在轴 0 添加 batch 维度，将 (28,28) 变为 (1,28,28)。','1-6':'再次在轴 0 添加通道维度，得到模型需要的 (1,1,28,28)。'},
-    '6.1.1':{'2-2':'按当前 Notebook 框架旋转 +15°，保持原图尺寸；本题现有保存文件名为 _rot15.jpg。'}
+    '6.1.1':{'2-1':'使用 cv2.copyMakeBorder 为 320×240 图像添加上下各 20、左右各 30 像素的白色常量边框（cv2.BORDER_CONSTANT, value=(255,255,255)）。'}
   };
   function splitParagraphs(text){return String(text||'').replace(/\r/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean)}
   function decodeQuestionPage(html,id){

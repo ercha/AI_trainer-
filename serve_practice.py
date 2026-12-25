@@ -206,9 +206,14 @@ def _start_exam(qid: str) -> dict:
             "--ServerApp.password=",
         ]
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        jupyter_env = os.environ.copy()
+        existing_cfg = jupyter_env.get("JUPYTER_CONFIG_PATH", "").strip()
+        jupyter_env["JUPYTER_CONFIG_PATH"] = str(ROOT) + (os.pathsep + existing_cfg if existing_cfg else "")
+        jupyter_env["JUPYTERLAB_SETTINGS_DIR"] = str(ROOT / "jupyter_settings")
         proc = subprocess.Popen(
             cmd,
             cwd=workspace,
+            env=jupyter_env,
             stdout=log_handle,
             stderr=subprocess.STDOUT,
             creationflags=creationflags,
@@ -447,7 +452,9 @@ def _analyze_notebook(session: dict) -> dict:
     if not results:
         results = [{"label": "实际结果验收", "kind": "result", "ok": False,
                     "expected": "本次运行的有效结果", "actual": auto.get("engine_error") or "没有结果验收证据"}]
-    if session["qid"].startswith(("1.1.", "6.1.")) and results and all(x["ok"] for x in results):
+    if (session["qid"].startswith(("1.1.", "2.1.", "2.2.", "3.2.", "6.1."))
+            and results and all(x["ok"] for x in results)
+            and placeholders == 0 and not auto["errors"] and not auto["engine_error"]):
         for item in structure:
             if not item["ok"]:
                 item.update(ok=True, verified_by="result", hint="参考写法不同，但本次实际结果验收已通过。")
@@ -751,12 +758,15 @@ class PracticalHandler(SimpleHTTPRequestHandler):
 
     def _send_json(self, status: int, payload: dict) -> None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
 
     def _read_json(self) -> dict:
         length = int(self.headers.get("Content-Length", "0") or 0)
@@ -821,6 +831,8 @@ class PracticalHandler(SimpleHTTPRequestHandler):
                 self._send_json(200, {"ok": True, "record": _get_exam_record(record_id)})
                 return
             super().do_GET()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
         except ApiError as exc:
             self._send_json(exc.status, {"ok": False, "message": exc.message, **exc.extra})
         except Exception as exc:
@@ -839,6 +851,8 @@ class PracticalHandler(SimpleHTTPRequestHandler):
                 self._send_json(200, {"ok": True, "report": report})
                 return
             self._send_json(404, {"ok": False, "message": "未知 API"})
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
         except ApiError as exc:
             self._send_json(exc.status, {"ok": False, "message": exc.message, **exc.extra})
         except Exception as exc:

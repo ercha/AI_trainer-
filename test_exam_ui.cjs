@@ -77,8 +77,8 @@ const assert=require('node:assert/strict');
       const shot=await send('Page.captureScreenshot',{format:'png'});
       await fs.writeFile(path.join(output,'grading-'+name+'.png'),Buffer.from(shot.data,'base64'));
     }
-    const answers=await evaluate(`(async()=>{const qs=['5.1.1','5.1.2','5.1.3','5.1.4','5.1.5',...Array.from({length:5},(_,i)=>Array.from({length:5},(_,j)=>'6.'+(i+1)+'.'+(j+1))).flat()];for(const q of qs){const r=await fetch('/人工智能训练师三级素材/操作题答案/'+q+'_答案.md');if(!r.ok||!extractCode(await r.text()))return false}return true})()`);
-    assert.ok(answers,'30 answer code blocks');
+    const answers=await evaluate(`(async()=>{const qs=['5.1.1','5.1.2','5.1.3','5.1.4','5.1.5',...Array.from({length:5},(_,i)=>Array.from({length:5},(_,j)=>'6.'+(i+1)+'.'+(j+1))).flat(),'6.2.6','6.3.6'];for(const q of qs){const r=await fetch('/人工智能训练师三级素材/操作题答案/'+q+'_答案.md');if(!r.ok||!extractCode(await r.text()))return false}return true})()`);
+    assert.ok(answers,'32 answer code blocks');
     await evaluate("document.querySelector('.result-actions [onclick=\"openAnswer()\"]').click()");
     await waitFor("document.querySelector('.reference-dialog[open]') && document.getElementById('referenceText').textContent.includes('import')");
     assert.ok(await evaluate('referenceTitle.textContent.includes('+JSON.stringify(report.qid)+')'),'submission answer matches report');
@@ -106,7 +106,7 @@ const assert=require('node:assert/strict');
     assert.equal(await evaluate("appFrame.contentWindow.getCurrentQuestion().id"),'6.1.1','guide question navigation');
     await evaluate("appFrame.contentWindow.setMode('exam')");
     const coverage=await evaluate(`(()=>{const w=appFrame.contentWindow;return w.eval('Q.filter(q=>q.notebookAvailable).map(q=>({id:q.id}))')})()`);
-    assert.equal(coverage.length,40,'forty Notebook questions');
+    assert.equal(coverage.length,52,'fifty-two Notebook questions');
     for(const [name,width,height] of [['desktop',1440,1000],['mobile',375,900]]){
       await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       await evaluate("appFrame.contentWindow.selectQ('1.1.5');appFrame.contentWindow.setMode('fill');appFrame.contentDocument.querySelector('[data-mode=exam]').click()");
@@ -150,7 +150,7 @@ const assert=require('node:assert/strict');
       await evaluate('AnswerViewer.close()');
     }
     await evaluate("appFrame.contentWindow.selectQ('6.1.1');appFrame.contentDocument.querySelector('#taskHead .toolbar button').click()");
-    await waitFor("document.querySelector('.reference-dialog[open]') && referenceTitle.textContent.includes('6.1.1') && referenceText.textContent.includes('augmentation_preview.png')");
+    await waitFor("document.querySelector('.reference-dialog[open]') && referenceTitle.textContent.includes('6.1.1') && referenceText.textContent.includes('filter_comparison.png')");
     assert.ok(await evaluate("referenceText.textContent.includes('import cv2') && !referenceText.textContent.includes('_____________')"),'advanced answer includes completed scaffold');
     await evaluate('AnswerViewer.close();AnswerViewer.open("4.1.1")');
     await waitFor("referenceStatus.textContent.includes('文档或方案题')");
@@ -162,7 +162,7 @@ const assert=require('node:assert/strict');
     await waitFor("recordsBox.querySelector('.record-actions .rbtn:not(.primary)')");
     await evaluate("recordsBox.querySelector('.record-actions .rbtn:not(.primary)').click()");
     await waitFor("document.querySelector('.reference-dialog[open]') && referenceText.textContent.length>100");
-    assert.equal(await evaluate("referenceTitle.textContent.split(' ')[0]"),await evaluate("recordsBox.querySelector('.record-title').textContent.trim().split(' ')[0]"),'record answer uses record question not selected question');
+    assert.equal(await evaluate("referenceTitle.textContent.split(' ')[0]"),await evaluate("recordsBox.querySelector('.record-actions .rbtn:not(.primary)').closest('.record').querySelector('.record-title').textContent.trim().split(' ')[0]"),'record answer uses record question not selected question');
 
     await send('Page.navigate',{url:base+'/exam_review.html?id='+encodeURIComponent(report.id)});
     await waitFor("!document.getElementById('referenceBtn').disabled");
@@ -191,13 +191,14 @@ const assert=require('node:assert/strict');
       await waitFor("document.body.innerText.includes('考核要求')");
       assert.ok(await evaluate('document.body.innerText.includes('+JSON.stringify(qid)+')'));
       const labels=await evaluate("[...document.querySelectorAll('.req .todo-label')].map(x=>x.textContent)");
-      assert.ok(labels.length>0&&labels.every((text,i)=>text==='TODO '+(i+1)),'competition requirements use distinct TODO labels');
+      const startIndex=qid.startsWith('6.')?0:1;
+      assert.ok(labels.length>0&&labels.every((text,i)=>text==='TODO '+(i+startIndex)),'competition requirements use distinct TODO labels');
     }
     await send('Page.navigate',{url:base+'/exam_question.html?qid=2.1.2'});
     await waitFor("document.querySelector('.task-description')");
     assert.ok(await evaluate("document.body.innerText.includes('20min')"));
     assert.ok(await evaluate("document.querySelectorAll('.task-requirement').length>0 && document.body.innerText.includes('技能要求') && document.body.innerText.includes('质量指标') && document.body.innerText.includes('2.1.2.html')"),'original question metadata and submissions preserved');
-    console.log(JSON.stringify({output,passed:true,answerCodeCount:30,notebookQuestions:coverage.length,viewports:[1440,375],flows:['home','exam-entry','intercepted-exam-start','copy','submitted-report','records','historic-review','noncode','load-error']}));
+    console.log(JSON.stringify({output,passed:true,answerCodeCount:32,notebookQuestions:coverage.length,viewports:[1440,375],flows:['home','exam-entry','intercepted-exam-start','copy','submitted-report','records','historic-review','noncode','load-error']}));
   }finally{
     if(socket&&socket.readyState===WebSocket.OPEN){try{await send('Browser.close')}catch(_){}socket.close()}
     if(proc.exitCode===null){await Promise.race([new Promise(resolve=>proc.once('exit',resolve)),delay(5000)])}

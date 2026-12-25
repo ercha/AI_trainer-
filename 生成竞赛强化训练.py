@@ -325,10 +325,9 @@ pd.DataFrame(rows).to_csv("defect_report.csv",index=False,encoding="utf-8-sig")
 pd.DataFrame(rows).head()""")]
     write_nb(qid,"工业表面缺陷增强、分割与统计","完成局部增强、双阈值缺陷分割、形态学处理、连通域统计与分级。",cells)
     write_answer(qid,"工业表面缺陷增强、分割与统计","""enhanced=clahe.apply(gray)
-_,bright=cv2.threshold(enhanced,180,255,cv2.THRESH_BINARY)
-_,dark=cv2.threshold(enhanced,70,255,cv2.THRESH_BINARY_INV)
-mask=cv2.morphologyEx(mask,cv2.MORPH_OPEN,kernel)
-mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,kernel,iterations=2)""")
+bright=cv2.threshold(enhanced,180,255,cv2.THRESH_BINARY)[1]
+dark=cv2.threshold(enhanced,70,255,cv2.THRESH_BINARY_INV)[1]
+mask=cv2.morphologyEx(cv2.morphologyEx(mask,cv2.MORPH_OPEN,kernel),cv2.MORPH_CLOSE,kernel,iterations=2)""")
 
 def gen_b(qid,kind):
     p=SRC/qid; p.mkdir(parents=True,exist_ok=True)
@@ -412,7 +411,6 @@ search=_____________
 search.fit(X_train,y_train)
 joblib.dump(search.best_estimator_,"best_churn_model.pkl")
 pd.DataFrame({"y_true":y_test,"y_pred":search.predict(X_test)}).to_csv("predictions.csv",index=False)
-Path=None
 open("metrics.json","w",encoding="utf-8").write(json.dumps(metrics,ensure_ascii=False,indent=2))"""
         sol="""train_test_split(X,y,test_size=0.2,random_state=42,stratify=y)
 accuracy_score(y_test,pred)

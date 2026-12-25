@@ -22,7 +22,7 @@ import serve_practice as server
 class ReferenceAnswerTests(unittest.TestCase):
     def test_all_sixty_answers_and_forty_code_answers(self):
         files = list(grading.ANSWERS.glob("*_答案.md"))
-        self.assertEqual(len(files), 60)
+        self.assertEqual(len(files), 72)
         count = 0
         for path in files:
             qid = path.stem.split("_")[0]
@@ -32,10 +32,10 @@ class ReferenceAnswerTests(unittest.TestCase):
                 if answer["code"]:
                     ast.parse(answer["code"])
                     count += 1
-        self.assertEqual(count, 40)
+        self.assertEqual(count, 52)
 
     def test_fifteen_advanced_answers_keep_complete_scaffold_and_inputs(self):
-        for qid in [f"6.{i}.{j}" for i in range(1, 6) for j in range(1, 4)]:
+        for qid in [f"6.{i}.{j}" for i in range(1, 6) for j in range(1, 6)] + ["6.2.6", "6.3.6"]:
             with self.subTest(qid=qid):
                 paths = [grading.ANSWERS / f"{qid}_答案.md", grading.SOURCE / qid / f"{qid}.ipynb"]
                 before = [hashlib.sha256(path.read_bytes()).hexdigest() for path in paths]
@@ -84,7 +84,8 @@ class ReferenceAnswerTests(unittest.TestCase):
             with urlopen(base + "/api/answer?qid=6.1.1") as response:
                 answer = json.load(response)
                 self.assertEqual(response.headers["Cache-Control"], "no-store")
-            self.assertIn("augmentation_preview.png", answer["code"])
+            self.assertIn("filter_comparison.png", answer["code"])
+            self.assertIn("basic_processing.csv", answer["code"])
             for qid, expected in (("../serve_practice.py", 400), ("unknown", 400), ("9.9.9", 404)):
                 with self.subTest(qid=qid), self.assertRaises(HTTPError) as caught:
                     urlopen(base + "/api/answer?qid=" + qid)
@@ -98,7 +99,7 @@ class ReferenceAnswerTests(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("cv2"), "需要 OpenCV")
     def test_completed_image_answers_run_only_in_temporary_workspace(self):
-        for qid, output in (("6.1.1", "summary.json"), ("6.1.3", "defect_report.csv")):
+        for qid, output in (("6.1.1", "basic_processing.csv"), ("6.1.3", "defect_report.csv")):
             with self.subTest(qid=qid), tempfile.TemporaryDirectory(prefix="trainer-answer-test-") as folder:
                 shutil.copytree(grading.SOURCE / qid, folder, dirs_exist_ok=True)
                 code = answers.get_reference_answer(qid, server.ROOT)["code"]

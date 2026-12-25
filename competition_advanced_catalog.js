@@ -361,11 +361,10 @@ const MODULE_DATA_RULE={
 Object.entries(window.ADVANCED_DETAILS).forEach(([qid,item])=>{
   const module=qid.split('.')[1];
   item.tags=[...new Set([...item.tags,'数据读取','数据预处理','matplotlib','结果保存'])];
-  item.taskText += ' 本题按真实竞赛任务链训练，不能只补模型 API，还必须完成输入核验、数据质量检查、结果可视化与交付文件验证。';
+  item.taskText += ' 本题按真实竞赛任务链训练，不能只补模型 API，还必须完成输入核验、数据质量检查、结果可视化与交付文件验证。\n\n' + MODULE_DATA_RULE[module];
   const finalTodo=FINAL_TODO_GROUPS[qid]||6;
   item.req=[
     `TODO 0：从 ${REAL_EXAM_INPUTS[qid]} 独立读取原始输入，检查数据/文件数量、shape、字段类型或 dtype，并完成数据质量核验，保存 data_quality_check.csv`,
-    MODULE_DATA_RULE[module],
     ...item.req,
     `TODO ${finalTodo}：使用 matplotlib 对本题关键结果进行可视化，设置标题、坐标轴标签和必要刻度，保存为 ${REAL_EXAM_PLOTS[qid]}，提交前检查关键输出文件`
   ];

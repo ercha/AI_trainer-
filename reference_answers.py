@@ -24,7 +24,7 @@ def complete_advanced_code(qid: str, notebook: dict, snippets: str) -> str:
     body_nodes = nodes[prefix_count:]
 
     # 这几题的核心答案以多条语句表示一个填空，需还原为对应的表达式。
-    if qid == "6.1.3":
+    if qid == "6.1.3" and len(body_nodes) >= 5 and isinstance(body_nodes[1], ast.Assign) and isinstance(body_nodes[1].targets[0], ast.Tuple):
         tail = body_values[5:]
         body_values = [body_values[0], f"({body_values[1]})[1]", f"({body_values[2]})[1]",
                        "cv2.morphologyEx(cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel), "

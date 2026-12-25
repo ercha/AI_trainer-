@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 USER_SETTINGS_DIR = str(ROOT / "jupyter_settings")
 
-c.ServerApp.allow_origin = "http://127.0.0.1:7000"
+c.ServerApp.allow_origin_pat = r"^http://(127\.0\.0\.1|localhost):\d+$"
 c.ServerApp.allow_credentials = True
 c.ServerApp.tornado_settings = {
     "headers": {

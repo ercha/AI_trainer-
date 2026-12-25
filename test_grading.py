@@ -13,12 +13,13 @@ from unittest.mock import patch
 
 import audit_grading as audit
 import exam_grading as grading
+import reference_answers as answers
 import serve_practice as server
 
 
 class StructuralTests(unittest.TestCase):
     def test_all_forty_questions_have_rules_and_durations(self):
-        self.assertEqual(len(server.QUESTION_PROFILES), 40)
+        self.assertEqual(len(server.QUESTION_PROFILES), 52)
         for qid in grading.QIDS:
             with self.subTest(qid=qid):
                 self.assertTrue(grading.reference_rules(qid)[0])
@@ -163,32 +164,28 @@ class ExecutionTests(unittest.TestCase):
         self.assertLess(r["score"], 100)
         self.assertTrue(any(not c["ok"] and "cleaned_user_behavior_data.csv" in c["label"] for c in r["checks"]))
 
+    @staticmethod
+    def completed_advanced_notebook(qid):
+        code = answers.get_reference_answer(qid, server.ROOT)["code"]
+        cells = [part.split("\n", 1)[1] for part in code.split("# ====== Cell ")[1:] if "\n" in part]
+        return audit.notebook_from_sources(cells or [code])
+
     @unittest.skipUnless(importlib.util.find_spec("cv2"), "需要 OpenCV")
     def test_three_vision_result_validators(self):
-        fills = {
-            "6.1.1": ["cv2.Laplacian(gray,cv2.CV_64F).var()", "gray.mean()", "im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)", "im.rotate(15,expand=False)", "random.uniform(.8,1.2)"],
-            "6.1.2": ["cv2.resize(img,(640,360))", "cv2.GaussianBlur(gray,(5,5),0)", "cv2.Canny(blur,50,150)", "cv2.morphologyEx(edges,cv2.MORPH_CLOSE,kernel,iterations=2)"],
-            "6.1.3": ["clahe.apply(gray)", "cv2.threshold(enhanced,180,255,cv2.THRESH_BINARY)[1]", "cv2.threshold(enhanced,70,255,cv2.THRESH_BINARY_INV)[1]", "cv2.morphologyEx(cv2.morphologyEx(mask,cv2.MORPH_OPEN,kernel),cv2.MORPH_CLOSE,kernel,iterations=2)"],
-        }
-        for qid, values in fills.items():
+        for qid in ("6.1.1", "6.1.2", "6.1.3"):
             with self.subTest(qid=qid):
-                n = json.loads((grading.SOURCE / qid / (qid + ".ipynb")).read_text(encoding="utf-8"))
-                for cell in n["cells"]:
-                    if cell["cell_type"] != "code": continue
-                    text = grading.source_text(cell)
-                    while "_____________" in text:
-                        text = text.replace("_____________", values.pop(0), 1)
-                    cell["source"] = text
+                n = self.completed_advanced_notebook(qid)
                 r = self.run_answer(qid, n)
                 self.assertFalse(r["auto_errors"], r["auto_errors"])
                 self.assertEqual(r["score"], 100, [c for c in r["checks"] if not c["ok"]])
 
     def test_clustering_result_validator(self):
-        qid = "6.2.1"
-        n = audit.answer_notebook(qid)
-        r = self.run_answer(qid, n)
-        self.assertFalse(r["auto_errors"])
-        self.assertEqual(r["score"], 100, [c for c in r["checks"] if not c["ok"]])
+        for qid in ("6.2.1", "6.2.2", "6.4.1"):
+            with self.subTest(qid=qid):
+                n = self.completed_advanced_notebook(qid)
+                r = self.run_answer(qid, n)
+                self.assertFalse(r["auto_errors"], r["auto_errors"])
+                self.assertEqual(r["score"], 100, [c for c in r["checks"] if not c["ok"]])
 
     def test_two_offline_ai_routes_and_rag_metrics(self):
         for qid in ("6.5.1", "6.5.3"):

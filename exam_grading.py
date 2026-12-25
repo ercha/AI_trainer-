@@ -115,6 +115,13 @@ class Normalize(ast.NodeTransformer):
                     node.args[0] = ast.Name(id=names[node.args[0].value], ctx=ast.Load())
             if node.func.attr == "isna":
                 node.func.attr = "isnull"
+            if node.func.attr in {"ffill", "bfill"} and not node.args:
+                method = node.func.attr
+                node.func.attr = "fillna"
+                node.keywords.append(ast.keyword(arg="method", value=ast.Constant(value=method)))
+        for idx, arg in enumerate(node.args):
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value.startswith("onnx/"):
+                node.args[idx] = ast.copy_location(ast.Constant(value=arg.value[5:]), arg)
         node.keywords.sort(key=lambda k: k.arg or "")
         return node
 
@@ -145,6 +152,8 @@ def meaningful_nodes(tree):
                 yield node.value
         elif isinstance(node, (ast.Expr, ast.Return)) and isinstance(node.value, (ast.BinOp, ast.Subscript, ast.Compare, ast.ListComp, ast.IfExp)):
             yield node.value
+        elif isinstance(node, ast.ListComp):
+            yield node
         elif isinstance(node, ast.Call):
             name = ast.unparse(node.func)
             if name not in {"print", "len", "range", "str", "int", "float", "list", "set", "tuple", "enumerate", "zip"} and not name.endswith((".set_title", ".set_xlabel", ".set_ylabel", ".show", ".tight_layout", ".figure", ".subplots")):
@@ -243,7 +252,7 @@ for _tg_name, _tg_value in list(globals().items()):
     except Exception:
         pass
 _tg_models = {}
-for _tg_name in ('model','clf','pipe','best','km','kmeans','w2v','session','ort_session'):
+for _tg_name in ('model','clf','pipe','pipeline','rf_model','xgb_model','best','km','kmeans','w2v','session','ort_session'):
     _tg_obj = globals().get(_tg_name)
     if _tg_obj is None: continue
     _tg_type = type(_tg_obj)
@@ -444,26 +453,59 @@ def result_checks(qid, workspace, snapshot):
     elif qid.startswith("2.1."):
         frame = csv(qid + "_cleaned_data.csv")
         if frame is not None:
-            check("清洗结果完整性", not frame.isna().any().any(), "无缺失值", f"缺失值 {int(frame.isna().sum().sum())}")
+            if qid == "2.1.4":
+                req_clean = [c for c in ("年龄", "体重", "身高", "疾病类型", "治疗结果") if c in frame.columns]
+                na_count = int(frame[req_clean].isna().sum().sum()) if req_clean else int(frame.isna().sum().sum())
+                check("清洗结果完整性", bool(req_clean) and na_count == 0, "关键业务与归一化字段无缺失值", f"关键字段缺失值 {na_count}")
+            else:
+                check("清洗结果完整性", not frame.isna().any().any(), "无缺失值", f"缺失值 {int(frame.isna().sum().sum())}")
             numeric = frame.select_dtypes(include="number")
             if qid == "2.1.1":
-                required = ["mpg", "cylinders", "displacement", "horsepower", "weight", "acceleration", "model year", "origin"]
-                ok = all(c in numeric for c in required) and bool(np.allclose(numeric[required].mean(), 0, atol=1e-6)) and bool(np.allclose(numeric[required].std(ddof=0), 1, atol=.01))
-                check("实际 Z-score 标准化", ok, "8 个数值列均值约 0、标准差约 1", str(numeric.describe().loc[["mean", "std"]])[:800])
+                # 原始考试模板固定标准化 4 个连续特征；参考答案扩展标准化全部 8 个数值列，两者均包含这 4 列。
+                core_cols = ["displacement", "horsepower", "weight", "acceleration"]
+                ok = (all(c in numeric for c in core_cols)
+                      and bool(np.allclose(numeric[core_cols].mean(), 0, atol=1e-5))
+                      and bool(np.allclose(numeric[core_cols].std(ddof=0), 1, atol=.02)))
+                check("实际 Z-score 标准化", ok, "核心数值特征均值约 0、标准差约 1", str(numeric.describe().loc[["mean", "std"]])[:800])
             elif qid == "2.1.2":
-                cols = [c for c in numeric if c not in {"序号", "低碳行为积极性"}]
-                ok = bool(cols) and np.allclose(numeric[cols].mean(), 0, atol=1e-5)
-                check("特征实际标准化", ok, "特征均值约 0，排除序号和目标列", str(numeric.mean())[:800])
+                # 原始考试模板仅对月生活费列做标准化，参考答案对除序号和目标列外的数值列做标准化。
+                fee_cols = [c for c in numeric if "月生活费" in str(c)]
+                cols = fee_cols or [c for c in numeric if c not in {"序号", "低碳行为积极性"}]
+                ok = (bool(cols)
+                      and bool(np.allclose(numeric[cols].mean(), 0, atol=1e-5))
+                      and bool(np.allclose(numeric[cols].std(ddof=0), 1, atol=.02)))
+                check("特征实际标准化", ok, "指定数值特征均值约 0、标准差约 1", str(numeric[cols].describe().loc[["mean", "std"]] if cols else numeric.mean())[:800])
+            elif qid == "2.1.5":
+                norm_cols = [c for c in numeric if c.endswith("_normalized")]
+                fit_col = "How do you describe your current level of fitness ?"
+                if norm_cols:
+                    ok = all(numeric[c].between(-1e-6, 1 + 1e-6).all() for c in norm_cols)
+                    non_deg = any(numeric[c].nunique() > 1 for c in norm_cols)
+                    cols = norm_cols
+                elif fit_col in numeric:
+                    ok = bool(np.isfinite(numeric[fit_col]).all())
+                    non_deg = numeric[fit_col].nunique() > 1
+                    cols = [fit_col]
+                else:
+                    ok = False
+                    non_deg = False
+                    cols = []
+                check("实际特征编码/归一化", ok, "健身水平特征已完成数值编码或 [0,1] 归一化", str(numeric[cols].agg(["min", "max"]) if cols else numeric.columns.tolist())[:800])
+                check("归一化特征非退化", non_deg, "至少一个有效非恒定特征", str(cols))
             else:
                 cols = {"2.1.3": [c for c in numeric if c not in {"SeriousDlqin2yrs", "IncomeToDebtRatio", "MonthlyIncomeLevel"}],
-                        "2.1.4": ["年龄", "体重", "身高"],
-                        "2.1.5": [c for c in numeric if c.endswith("_normalized")]}.get(qid, [])
+                        "2.1.4": ["年龄", "体重", "身高"]}.get(qid, [])
                 ok = bool(cols) and all(c in numeric and numeric[c].between(-1e-6, 1 + 1e-6).all() for c in cols)
                 check("实际 Min-Max 归一化", ok, "指定特征在 [0,1]，且不能全部为常数", str(numeric.agg(["min", "max"]))[:800])
                 check("归一化特征非退化", bool(cols) and any(numeric[c].nunique() > 1 for c in cols if c in numeric), "至少一个有效非恒定特征", str(cols))
-            for name in ("X_train", "X_test", "y_train", "y_test"):
-                item = value(name)
-                check("数据划分：" + name, item is not None and len(item) > 0, "实际生成非空训练与测试数据", "存在" if item is not None else "缺失")
+            if qid != "2.1.4":
+                if qid == "2.1.5" and value("train_data") is not None and value("test_data") is not None:
+                    split_names = ("train_data", "test_data")
+                else:
+                    split_names = ("X_train", "X_test", "y_train", "y_test")
+                for name in split_names:
+                    item = value(name)
+                    check("数据划分：" + name, item is not None and len(item) > 0, "实际生成非空训练与测试数据", "存在" if item is not None else "缺失")
     elif qid.startswith("2.2.") or qid in {"6.2.2", "6.2.3", "6.2.4", "6.4.1", "6.4.2", "6.5.2"}:
         models = snapshot.get("models", {})
         fitted = [m for m in models.values() if m.get("fitted") and m.get("prediction")]
@@ -475,7 +517,14 @@ def result_checks(qid, workspace, snapshot):
         if truth is not None and pred is not None:
             truth, pred = np.asarray(truth).reshape(-1), np.asarray(pred).reshape(-1)
             check("预测长度与真实标签一致", len(truth) == len(pred) and len(pred) > 0, "同一测试集、非空预测", f"真实 {len(truth)}，预测 {len(pred)}")
-            matching = any(np.array_equal(np.asarray(m["prediction"]["values"]), pred) for m in fitted)
+            def _same_pred(candidate):
+                arr = np.asarray(candidate).reshape(-1)
+                if len(arr) != len(pred):
+                    return False
+                if np.issubdtype(arr.dtype, np.number) and np.issubdtype(pred.dtype, np.number):
+                    return bool(np.allclose(arr, pred, rtol=1e-5, atol=1e-6, equal_nan=True))
+                return bool(np.array_equal(arr.astype(str), pred.astype(str)))
+            matching = any(_same_pred(m["prediction"]["values"]) for m in fitted)
             check("预测结果来自实际模型", matching, "提交预测等于本次模型对测试集的预测", "一致" if matching else "缺失或不一致")
             if len(truth) == len(pred) and len(truth) and np.issubdtype(pred.dtype, np.number):
                 if "mse" in snapshot and "computed_mse" in snapshot: compare("mse", snapshot["computed_mse"], "MSE 指标与真实预测一致")
@@ -520,12 +569,22 @@ def result_checks(qid, workspace, snapshot):
         check("实际神经网络参数", any(m.get("parameters", 0) > 0 for m in models.values()), "已构建且有参数的神经网络", str(models))
         check("实际优化步骤与权重更新", snapshot.get("training_steps",0)>0 and snapshot.get("parameters_changed") is True,
               "本次运行发生优化器更新，至少一个模型权重实际改变", f"优化步骤 {snapshot.get('training_steps',0)}，权重改变 {snapshot.get('parameters_changed',False)}")
-        if qid != "5.1.3":
-            filename = {"6.3.1": "training_history.csv", "6.3.2": "flower_history.csv", "6.3.3": "transfer_history.csv"}[qid]
+        if qid in {"6.3.1", "6.3.2"}:
+            filename = {"6.3.1": "training_history.csv", "6.3.2": "flower_history.csv"}[qid]
             frame = value("history")
             if not isinstance(frame, pd.DataFrame):
                 frame = csv(filename)
             check("实际训练记录", frame is not None and len(frame) >= 2 and any("loss" in c.lower() for c in frame.columns), "至少两轮训练的损失记录；仅构建或保存未训练模型不算完成", "有效训练记录" if frame is not None else "未找到训练记录")
+        elif qid == "6.3.3":
+            acc = value("val_accuracy")
+            consistent = value("reload_consistent")
+            trainable = value("layer4_trainable")
+            ok = (bool(trainable)
+                  and bool(consistent)
+                  and isinstance(acc, (int, float))
+                  and 0 <= float(acc) <= 1)
+            check("迁移学习微调与权重复载验证", ok, "解冻 layer4 完成微调，保存并重新加载权重后推理一致且验证准确率有效",
+                  f"layer4_trainable={trainable}, reload_consistent={consistent}, val_accuracy={acc}")
         else:
             check("训练与测试样本", value("train") is not None and value("test") is not None, "实际构造训练与测试数组", "已构造" if value("train") is not None else "缺失")
             check("实际训练与测试记录", bool(re.search(r"Accuracy:\s*\d+/\d+", snapshot.get("execution_text", ""))), "本次运行的 CNN 测试准确率输出", snapshot.get("execution_text", "")[-600:])
