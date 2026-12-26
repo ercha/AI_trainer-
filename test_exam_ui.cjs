@@ -77,8 +77,8 @@ const assert=require('node:assert/strict');
       const shot=await send('Page.captureScreenshot',{format:'png'});
       await fs.writeFile(path.join(output,'grading-'+name+'.png'),Buffer.from(shot.data,'base64'));
     }
-    const answers=await evaluate(`(async()=>{const qs=['5.1.1','5.1.2','5.1.3','5.1.4','5.1.5',...Array.from({length:5},(_,i)=>Array.from({length:5},(_,j)=>'6.'+(i+1)+'.'+(j+1))).flat(),'6.2.6','6.3.6'];for(const q of qs){const r=await fetch('/人工智能训练师三级素材/操作题答案/'+q+'_答案.md');if(!r.ok||!extractCode(await r.text()))return false}return true})()`);
-    assert.ok(answers,'32 answer code blocks');
+    const answers=await evaluate(`(async()=>{const qs=['5.1.1','5.1.2','5.1.3','5.1.4','5.1.5',...Array.from({length:5},(_,i)=>Array.from({length:5},(_,j)=>'6.'+(i+1)+'.'+(j+1))).flat(),'6.2.6','6.3.6','6.3.7','6.4.6','6.5.6'];for(const q of qs){const r=await fetch('/人工智能训练师三级素材/操作题答案/'+q+'_答案.md');if(!r.ok||!extractCode(await r.text()))return false}return true})()`);
+    assert.ok(answers,'35 answer code blocks');
     await evaluate("document.querySelector('.result-actions [onclick=\"openAnswer()\"]').click()");
     await waitFor("document.querySelector('.reference-dialog[open]') && document.getElementById('referenceText').textContent.includes('import')");
     assert.ok(await evaluate('referenceTitle.textContent.includes('+JSON.stringify(report.qid)+')'),'submission answer matches report');
@@ -106,7 +106,7 @@ const assert=require('node:assert/strict');
     assert.equal(await evaluate("appFrame.contentWindow.getCurrentQuestion().id"),'6.1.1','guide question navigation');
     await evaluate("appFrame.contentWindow.setMode('exam')");
     const coverage=await evaluate(`(()=>{const w=appFrame.contentWindow;return w.eval('Q.filter(q=>q.notebookAvailable).map(q=>({id:q.id}))')})()`);
-    assert.equal(coverage.length,52,'fifty-two Notebook questions');
+    assert.equal(coverage.length,55,'fifty-five Notebook questions');
     for(const [name,width,height] of [['desktop',1440,1000],['mobile',375,900]]){
       await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       await evaluate("appFrame.contentWindow.selectQ('1.1.5');appFrame.contentWindow.setMode('fill');appFrame.contentDocument.querySelector('[data-mode=exam]').click()");
@@ -123,9 +123,14 @@ const assert=require('node:assert/strict');
       await fs.writeFile(path.join(output,'exam-entry-'+name+'.png'),Buffer.from(shot.data,'base64'));
       await evaluate("appFrame.contentDocument.querySelector('[onclick=\"parent.startJupyterExam()\"]').click()");
       await waitFor("appFrame.contentDocument.getElementById('nbExamState').textContent.includes('回归测试已拦截启动请求')");
-      assert.deepEqual(startRequests.at(-1),{qid:'1.1.5'},name+' start targets selected question');
+      assert.deepEqual(startRequests.at(-1),{qid:'1.1.5',mode:'single',closed_book:false},name+' start targets selected question');
     }
     assert.equal(startRequests.length,2,'both start requests intercepted without starting Jupyter');
+    await evaluate("appFrame.contentWindow.selectQ('1.1.5');appFrame.contentWindow.setMode('exam')");
+    await waitFor("appFrame.contentDocument.querySelector('[onclick=\"parent.startBundleExam(\\'morning_abe\\')\"]')");
+    await evaluate("appFrame.contentDocument.getElementById('nbClosedBook').checked=true;appFrame.contentDocument.querySelector('[onclick=\"parent.startBundleExam(\\'morning_abe\\')\" ]').click()");
+    await waitFor("appFrame.contentDocument.getElementById('nbExamState').textContent.includes('回归测试已拦截启动请求')");
+    assert.deepEqual(startRequests.at(-1),{mode:'morning_abe',closed_book:true},'bundle exam start with closed_book intercepted');
     await evaluate("appFrame.contentWindow.selectQ('4.2.5')");
     await waitFor("appFrame.contentDocument.querySelector('[onclick=\"parent.startJupyterExam()\"][disabled]')");
     assert.equal(await evaluate('appFrame.contentWindow.getCurrentQuestion().notebookAvailable'),false,'Word-only question remains unavailable');
@@ -198,7 +203,17 @@ const assert=require('node:assert/strict');
     await waitFor("document.querySelector('.task-description')");
     assert.ok(await evaluate("document.body.innerText.includes('20min')"));
     assert.ok(await evaluate("document.querySelectorAll('.task-requirement').length>0 && document.body.innerText.includes('技能要求') && document.body.innerText.includes('质量指标') && document.body.innerText.includes('2.1.2.html')"),'original question metadata and submissions preserved');
-    console.log(JSON.stringify({output,passed:true,answerCodeCount:32,notebookQuestions:coverage.length,viewports:[1440,375],flows:['home','exam-entry','intercepted-exam-start','copy','submitted-report','records','historic-review','noncode','load-error']}));
+
+    // Smoke test new Provincial Prep Dashboard & Beginner Debug Cards
+    await send('Page.navigate',{url:base+'/competition_dashboard.html'});
+    await waitFor("document.querySelectorAll('#moduleGrid .mod-card').length === 5");
+    assert.ok(await evaluate("document.querySelectorAll('#fwCompareBody tr').length >= 8 && document.querySelectorAll('#modEChecklist input').length === 6"),'dashboard renders 5 modules, framework table, and module E rubric');
+
+    await send('Page.navigate',{url:base+'/beginner_course.html'});
+    await waitFor("document.querySelector('#debugCardHost .debug-card') && document.getElementById('openJupyterLesson')");
+    assert.ok(await evaluate("document.querySelectorAll('#debugCardHost .debug-tab').length === 3"),'beginner course renders 3 debug cards per module');
+
+    console.log(JSON.stringify({output,passed:true,answerCodeCount:35,notebookQuestions:coverage.length,viewports:[1440,375],flows:['home','exam-entry','intercepted-exam-start','bundle-exam-start','copy','submitted-report','records','historic-review','noncode','load-error','dashboard','beginner-debug-cards']}));
   }finally{
     if(socket&&socket.readyState===WebSocket.OPEN){try{await send('Browser.close')}catch(_){}socket.close()}
     if(proc.exitCode===null){await Promise.race([new Promise(resolve=>proc.once('exit',resolve)),delay(5000)])}

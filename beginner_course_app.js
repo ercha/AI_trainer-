@@ -8,11 +8,12 @@
   const quizKey="ai_trainer_beginner_course_v1";
   const practiceKey="ai_trainer_beginner_practice_v1";
   const weakKey="ai_trainer_beginner_weak_v1";
+  const debugKey="ai_trainer_beginner_debug_v1";
   const progressVersion=2;
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
   const getSaved=(key)=>{try{const obj=JSON.parse(localStorage.getItem(key)||"{}");return obj&&typeof obj==="object"&&!Array.isArray(obj)?obj:{}}catch(_){return {}}};
-  let passed=getSaved(quizKey),practice=getSaved(practiceKey),wrongAttempts=getSaved(weakKey),current="",search="";
+  let passed=getSaved(quizKey),practice=getSaved(practiceKey),wrongAttempts=getSaved(weakKey),debugSolved=getSaved(debugKey),current="",search="";
   const sanitize=(obj)=>Object.fromEntries(Object.entries(obj||{}).filter(([k,v])=>ids.has(k)&&v===true));
   passed=sanitize(passed);
   const filterPractice=obj=>Object.fromEntries(Object.entries(obj||{}).filter(([k,v])=>ids.has(k)&&v&&typeof v==="object").map(([k,v])=>[k,{run:v.run===true,challenge:v.challenge===true}]));
@@ -88,16 +89,17 @@
     let output='<p class="outcome"><b>为什么要学这一课：</b>'+esc(d.why||l.concept)+'</p>';
     if(l.id==="A1") output+=section("开始前：Python 必备语法",'<p>如果完全没有 Python 基础，请先掌握变量、列表、字典、for/if、函数、Path、异常处理和数组索引。</p><a class="action primary" download href="beginner_notebooks/A/Python零基础预备.ipynb">下载零基础预备课 Notebook</a>');
     output+=section("一、学习目标与概念",'<p>'+esc(l.concept)+'</p><div class="terms">'+(d.terms||[]).map(t=>'<div class="term"><strong>'+esc(t.name)+'</strong>'+esc(t.meaning)+'</div>').join("")+'</div>');
-    output+=section("二、先运行完整示例",'<p class="muted">建议双击项目根目录的“启动零基础Notebook.bat”，在 Jupyter 中按 Shift+Enter 逐格执行。网页显示代码，不直接运行 Python。</p>'+
+    output+=section("二、先运行完整示例",'<p class="muted">可直接点击下方按钮启动本地零基础 Jupyter（端口 7002）打开本课 Notebook，也可双击项目根目录的“启动零基础Notebook.bat”。</p>'+
        '<pre><code id="exampleCode"></code></pre>'+
-       '<div class="actions"><button type="button" id="copyExample">复制完整示例</button>'+
-       '<a class="action" href="beginner_notebooks/'+esc(l.moduleId)+'/'+esc(l.id)+'.ipynb" download>下载本课 Notebook</a></div>');
+       '<div class="actions"><button type="button" id="openJupyterLesson" class="primary">🚀 在 Jupyter 中直接打开本课</button>'+
+       '<button type="button" id="copyExample">复制完整示例</button>'+
+       '<a class="action" href="beginner_notebooks/'+esc(l.moduleId)+'/'+esc(l.id)+'.ipynb" download>下载本课 Notebook</a><span id="jupyterOpenStatus" class="muted"></span></div>');
     output+=section("三、逐句看懂代码",list(d.walkthrough||l.steps)+'<p class="muted">延伸知识点：</p>'+bullet(l.steps));
     output+=section("四、重点函数和参数",'<div class="muted">同一个函数的参数顺序、返回值与输入形状是比赛的高频考点。</div>'+
       (d.apis||[]).map(a=>'<details class="summary" open><summary><code>'+esc(a.api)+'</code> · 查看参数</summary><div><p><b>常见写法：</b> <code>'+esc(a.signature)+'</code></p><p><b>参数含义：</b>'+esc(a.parameters)+'</p><p><b>返回结果：</b>'+esc(a.returns)+'</p><p><b>注意：</b>'+esc(a.tip)+'</p></div></details>').join(""));
     output+=section("五、应该看到什么结果？",'<div class="outcome">'+esc(d.expected||"运行后检查输出形状、数据类型、图像或保存文件。")+'</div>'+
       '<p class="muted">这只是一种预期行为，不代表网页已经执行了你的 Python 代码。</p>');
-    output+=section("六、常见错误与排查",bullet(d.pitfalls||[]));
+    output+=section("六、常见错误与排查",bullet(d.pitfalls||[])+'<div id="debugCardHost"></div>');
     output+=section("七、分层动手练习",'<p>'+esc(l.challenge)+'</p>'+
       (d.levels||[]).map((x,i)=>'<div class="level"><strong>'+["① 入门","② 巩固","③ 挑战"][i]+'</strong><p>'+esc(x.replace(/^(入门|巩固|挑战)：/,""))+'</p></div>').join("")+
       '<div class="actions"><button type="button" id="showHint">查看第 1 级提示</button></div>'+
@@ -122,7 +124,7 @@
           '<p><b>'+esc(project.title)+'</b></p><p>'+esc(project.overview)+'</p>'+
           '<ol>'+project.tasks.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ol>'+
           '<p><b>项目交付：</b>'+project.outputs.map(esc).join('、')+'</p>'+
-          '<div class="actions"><a class="action primary" download href="beginner_projects/'+esc(project.id)+'_project.ipynb">下载综合项目学员版</a></div>'+
+          '<div class="actions"><button type="button" class="primary" id="openJupyterProject">🚀 在 Jupyter 中打开综合项目</button><a class="action" download href="beginner_projects/'+esc(project.id)+'_project.ipynb">下载综合项目学员版</a></div>'+
           '<details class="summary"><summary>完成后查看参考项目</summary><div><p>建议独立完成项目 TODO 后再查阅答案。</p>'+
           '<a class="action" download href="beginner_projects/solutions/'+esc(project.id)+'_project_solution.ipynb">下载可运行参考答案 Notebook</a></div></details>');
       }
@@ -133,6 +135,66 @@
       try{await navigator.clipboard.writeText(l.code);$("copyExample").textContent="复制成功"}
       catch(_){$("copyExample").textContent="复制失败，请手动选中代码"}
     });
+    async function launchBeginnerJupyter(relPath, statusEl){
+      const status=statusEl||$("jupyterOpenStatus");
+      if(status)status.textContent="正在启动本地零基础 Jupyter（首次约 3~8 秒）...";
+      const popup=window.open("about:blank","_blank");
+      if(popup)popup.document.write('<meta charset="utf-8"><title>正在启动 Jupyter</title><body style="font-family:Microsoft YaHei,Arial;padding:28px">正在启动零基础 Jupyter Notebook（端口 7002），请稍候...</body>');
+      try{
+        const resp=await fetch("/api/beginner/jupyter/start",{
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({path:relPath})
+        });
+        const data=await resp.json().catch(()=>({}));
+        if(!resp.ok||!data.url)throw new Error(data.message||("HTTP "+resp.status));
+        if(popup)popup.location.href=data.url;else window.open(data.url,"_blank");
+        if(status)status.textContent="已打开："+relPath;
+      }catch(err){
+        if(popup)popup.close();
+        if(status)status.textContent="无法自动启动 Jupyter（"+String(err.message||err)+"），请确认通过 启动实操训练.bat 打开网页或双击 启动零基础Notebook.bat。";
+      }
+    }
+    const openLessonBtn=$("openJupyterLesson");
+    if(openLessonBtn)openLessonBtn.addEventListener("click",()=>launchBeginnerJupyter("beginner_notebooks/"+l.moduleId+"/"+l.id+".ipynb",$("jupyterOpenStatus")));
+    const openProjBtn=$("openJupyterProject");
+    if(openProjBtn)openProjBtn.addEventListener("click",()=>launchBeginnerJupyter("beginner_projects/"+l.moduleId+"_project.ipynb",$("jupyterOpenStatus")));
+
+    // Interactive error-debugging diagnostic cards for current module
+    const modCards=(window.BEGINNER_DEBUG_CARDS&&window.BEGINNER_DEBUG_CARDS[l.moduleId])||[];
+    const debugHost=$("debugCardHost");
+    if(debugHost&&modCards.length){
+      let activeCardIdx=(Math.max(0,parseInt(l.id.slice(1),10)-1))%modCards.length;
+      const drawDebugCard=()=>{
+        const card=modCards[activeCardIdx];
+        const solved=!!debugSolved[card.id];
+        const tabs=modCards.map((c,i)=>'<button type="button" class="debug-tab'+(i===activeCardIdx?' active':'')+(debugSolved[c.id]?' solved':'')+'" data-didx="'+i+'">'+esc(c.id)+(debugSolved[c.id]?' ✓':'')+'</button>').join("");
+        debugHost.innerHTML='<div class="debug-card"><div class="debug-head"><b>🛠️ 赛场报错诊断卡（模块 '+esc(l.moduleId)+'）：'+esc(card.title)+'</b><div class="debug-tabs">'+tabs+'</div></div>'+
+          '<div class="muted">先读下方报错信息和出错代码，判断最可能的根因：</div>'+
+          '<div class="debug-tb">'+esc(card.traceback)+'</div>'+
+          '<pre><code>'+esc(card.code)+'</code></pre>'+
+          '<div id="debugOpts">'+card.options.map((o,i)=>'<label class="option"><input type="radio" name="debugOpt" value="'+i+'"> '+esc(o)+'</label>').join("")+'</div>'+
+          '<div class="actions"><button type="button" id="checkDebug" class="primary">诊断排错</button><span id="debugFeedback" class="feedback">'+(solved?'已攻克此报错 ✓':'')+'</span></div>'+
+          '<div id="debugFix" class="debug-fix'+(solved?' show':'')+'"><b>正确修复写法：</b><pre><code>'+esc(card.fix)+'</code></pre><div class="muted">'+esc(card.reason)+'</div></div></div>';
+        debugHost.querySelectorAll(".debug-tab").forEach(btn=>btn.addEventListener("click",()=>{activeCardIdx=Number(btn.dataset.didx);drawDebugCard()}));
+        const checkBtn=$("checkDebug");
+        if(checkBtn)checkBtn.addEventListener("click",()=>{
+          const chosen=debugHost.querySelector('input[name="debugOpt"]:checked');
+          const fb=$("debugFeedback");
+          if(!chosen){fb.className="feedback bad";fb.textContent="请先选择一个诊断结论。";return}
+          if(Number(chosen.value)===card.answer){
+            debugSolved[card.id]=true;
+            try{localStorage.setItem(debugKey,JSON.stringify(debugSolved))}catch(_){}
+            fb.className="feedback good";fb.textContent="诊断准确！"+card.reason;
+            $("debugFix").classList.add("show");
+            debugHost.querySelectorAll(".debug-tab")[activeCardIdx]?.classList.add("solved");
+          }else{
+            fb.className="feedback bad";fb.textContent="这个判断不够准确，再仔细看 Traceback 和代码参数。";
+          }
+        });
+      };
+      drawDebugCard();
+    }
     $("syncGrades").addEventListener("click",()=>syncAutoGrades(true));
     let hintStep=0;
     $("showHint").addEventListener("click",()=>{

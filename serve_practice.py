@@ -9,6 +9,7 @@ import ast
 import importlib.util
 import json
 import os
+import random
 import re
 import shutil
 import socket
@@ -27,12 +28,36 @@ EXAM_ROOT = ROOT / "_exam_workspace"
 HISTORY_ROOT = ROOT / "_exam_history"
 BEGINNER_GRADE_ROOT = ROOT / "_beginner_grades"
 JUPYTER_PORT = 7001
+BEGINNER_JUPYTER_PORT = 7002
+
+BUNDLE_PRESETS = {
+    "morning_abe": {
+        "label": "省赛上午场（A+B+E 连考）",
+        "duration_minutes": 150,
+        "total_weight": 70,
+        "slots": [
+            {"code": "A", "name": "数据采集与处理", "weight": 20, "candidates": ["6.1.1", "6.1.2", "6.1.3", "6.1.4", "6.1.5", "6.1.6", "5.1.1"]},
+            {"code": "B", "name": "传统机器学习与特征工程", "weight": 20, "candidates": ["6.2.1", "6.2.2", "6.2.3", "6.2.4", "6.2.5", "5.1.2"]},
+            {"code": "E", "name": "智能体与系统综合应用", "weight": 30, "candidates": ["6.5.1", "6.5.2", "6.5.3", "6.5.4", "6.5.5", "6.5.6", "5.1.5"]},
+        ],
+    },
+    "afternoon_cd": {
+        "label": "省赛下午场（C+D 连考）",
+        "duration_minutes": 150,
+        "total_weight": 30,
+        "slots": [
+            {"code": "C", "name": "计算机视觉与深度学习", "weight": 15, "candidates": ["6.3.1", "6.3.2", "6.3.3", "6.3.4", "6.3.5", "6.3.6", "6.3.7", "5.1.3"]},
+            {"code": "D", "name": "自然语言处理与文本分析", "weight": 15, "candidates": ["6.4.1", "6.4.2", "6.4.3", "6.4.4", "6.4.5", "6.4.6", "5.1.4"]},
+        ],
+    },
+}
 
 QUESTION_PROFILES = {qid: {"duration": grading.duration_minutes(qid), "checker": "reference_and_result"} for qid in grading.QIDS}
 
 LOCK = threading.RLock()
 ACTIVE_SESSION: dict | None = None
 LAST_RESULT: dict | None = None
+BEGINNER_JUPYTER_STATE: dict | None = None
 
 
 class ApiError(Exception):
@@ -59,9 +84,18 @@ def _safe_session(session: dict | None) -> dict | None:
     if not session:
         return None
     now = _now_ms()
+    bundle_items = [
+        {k: v for k, v in item.items() if k != "initial_files"}
+        for item in session.get("bundle_items", [])
+    ]
     return {
         "id": session["id"],
         "qid": session["qid"],
+        "mode": session.get("mode", "single"),
+        "mode_label": session.get("mode_label", ""),
+        "closed_book": bool(session.get("closed_book", False)),
+        "bundle_total_weight": session.get("bundle_total_weight"),
+        "bundle_items": bundle_items,
         "workspace": str(session["workspace"]),
         "notebook": session["notebook"],
         "duration_minutes": session["duration_minutes"],
@@ -125,17 +159,183 @@ def _list_relative_files(folder: Path) -> set[str]:
     return result
 
 
-def _start_exam(qid: str) -> dict:
-    global ACTIVE_SESSION
+def _strip_notebook_hints(notebook_path: Path) -> int:
+    """In closed-book mode, hide inline `# TODO ...: <hint>` descriptions while keeping code & blanks intact."""
+    try:
+        nb = json.loads(notebook_path.read_text(encoding="utf-8"))
+    except Exception:
+        return 0
+    stripped = 0
+    todo_re = re.compile(r"^(\s*#\s*TODO(?:\s+[\w\-\.]+)?)\s*[：:].*$")
+    hint_re = re.compile(r"^\s*#\s*(?:提示|建议|步骤提示|思路提示|写法提示)[：:].*$")
+    for cell in nb.get("cells", []):
+        if cell.get("cell_type") != "code":
+            continue
+        raw = cell.get("source", [])
+        lines = raw if isinstance(raw, list) else str(raw).splitlines(keepends=True)
+        new_lines = []
+        for line in lines:
+            nl = "\n" if line.endswith("\n") else ""
+            body = line[:-1] if nl else line
+            m = todo_re.match(body)
+            if m:
+                new_lines.append(f"{m.group(1)}（闭卷模式已隐藏提示）{nl}")
+                stripped += 1
+            elif hint_re.match(body):
+                stripped += 1
+            else:
+                new_lines.append(line)
+        cell["source"] = new_lines
+    if stripped:
+        notebook_path.write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
+    return stripped
 
-    if not re.fullmatch(r"\d+\.\d+\.\d+", qid or ""):
-        raise ApiError(400, "题号格式不正确")
 
-    source = SOURCE_ROOT / qid
-    if not source.is_dir():
-        raise ApiError(404, f"没有找到题目素材目录：{qid}")
+def _select_bundle_slots(mode: str, requested_qids: list[str] | None = None) -> list[dict]:
+    preset = BUNDLE_PRESETS.get(mode)
+    if not preset:
+        raise ApiError(400, f"不支持的考试模式：{mode}")
+    selected = []
+    req = [str(x).strip() for x in (requested_qids or []) if str(x).strip()]
+    for idx, slot in enumerate(preset["slots"]):
+        chosen = ""
+        if idx < len(req) and re.fullmatch(r"\d+\.\d+\.\d+", req[idx]) and (SOURCE_ROOT / req[idx]).is_dir():
+            chosen = req[idx]
+        else:
+            avail = [q for q in slot["candidates"] if (SOURCE_ROOT / q).is_dir()]
+            if not avail:
+                raise ApiError(404, f"模块 {slot['code']}（{slot['name']}）没有可用的题目素材，请先运行 生成竞赛强化训练.py")
+            chosen = random.choice(avail)
+        selected.append({
+            "code": slot["code"],
+            "name": slot["name"],
+            "weight": slot["weight"],
+            "qid": chosen,
+        })
+    return selected
+
+
+def _stop_beginner_jupyter() -> None:
+    global BEGINNER_JUPYTER_STATE
+    if BEGINNER_JUPYTER_STATE:
+        _stop_jupyter(BEGINNER_JUPYTER_STATE)
+        BEGINNER_JUPYTER_STATE = None
+
+
+def _beginner_jupyter_status() -> dict:
+    with LOCK:
+        state = BEGINNER_JUPYTER_STATE
+        if state:
+            proc = state.get("_process")
+            if proc and proc.poll() is not None:
+                _stop_beginner_jupyter()
+        running = _port_open(BEGINNER_JUPYTER_PORT)
+    return {
+        "running": running,
+        "port": BEGINNER_JUPYTER_PORT,
+        "notebook_installed": importlib.util.find_spec("notebook") is not None,
+        "url": f"http://127.0.0.1:{BEGINNER_JUPYTER_PORT}/tree/beginner_notebooks",
+    }
+
+
+def _start_beginner_jupyter(rel_path: str = "") -> dict:
+    global BEGINNER_JUPYTER_STATE
     if importlib.util.find_spec("notebook") is None:
         raise ApiError(500, "当前 Python 环境未安装 Jupyter Notebook，请先运行 安装环境.bat")
+
+    clean_rel = (rel_path or "beginner_notebooks").replace("\\", "/").lstrip("/")
+    target = (ROOT / clean_rel).resolve()
+    if not target.is_relative_to(ROOT.resolve()):
+        raise ApiError(400, "目标路径越界")
+    if not target.exists():
+        raise ApiError(404, f"未找到目标文件或目录：{clean_rel}")
+    url_path = quote(target.relative_to(ROOT.resolve()).as_posix(), safe="/")
+    open_url = f"http://127.0.0.1:{BEGINNER_JUPYTER_PORT}/tree/{url_path}"
+
+    with LOCK:
+        if _port_open(BEGINNER_JUPYTER_PORT):
+            return {"running": True, "port": BEGINNER_JUPYTER_PORT, "url": open_url}
+
+        if BEGINNER_JUPYTER_STATE:
+            _stop_beginner_jupyter()
+
+        log_dir = ROOT / "_exam_workspace"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_path = log_dir / "beginner_jupyter.log"
+        log_handle = open(log_path, "w", encoding="utf-8", errors="replace")
+        cmd = [
+            sys.executable,
+            "-m",
+            "notebook",
+            "--no-browser",
+            "--ServerApp.ip=127.0.0.1",
+            f"--ServerApp.port={BEGINNER_JUPYTER_PORT}",
+            "--ServerApp.port_retries=0",
+            "--ServerApp.open_browser=False",
+            f"--ServerApp.root_dir={ROOT}",
+            "--ServerApp.allow_remote_access=False",
+            "--IdentityProvider.token=",
+            "--ServerApp.password=",
+        ]
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        jupyter_env = os.environ.copy()
+        existing_cfg = jupyter_env.get("JUPYTER_CONFIG_PATH", "").strip()
+        jupyter_env["JUPYTER_CONFIG_PATH"] = str(ROOT) + (os.pathsep + existing_cfg if existing_cfg else "")
+        jupyter_env["JUPYTERLAB_SETTINGS_DIR"] = str(ROOT / "jupyter_settings")
+        proc = subprocess.Popen(
+            cmd,
+            cwd=ROOT,
+            env=jupyter_env,
+            stdout=log_handle,
+            stderr=subprocess.STDOUT,
+            creationflags=creationflags,
+        )
+        state = {
+            "port": BEGINNER_JUPYTER_PORT,
+            "started_at_ms": _now_ms(),
+            "_process": proc,
+            "_log_handle": log_handle,
+            "_log_path": log_path,
+        }
+        BEGINNER_JUPYTER_STATE = state
+
+    deadline_wait = time.time() + 25
+    while time.time() < deadline_wait:
+        if proc.poll() is not None:
+            tail = _read_log_tail(log_path)
+            with LOCK:
+                if BEGINNER_JUPYTER_STATE is state:
+                    _stop_beginner_jupyter()
+            raise ApiError(500, "零基础 Jupyter 启动失败", {"log": tail})
+        if _port_open(BEGINNER_JUPYTER_PORT):
+            return {"running": True, "port": BEGINNER_JUPYTER_PORT, "url": open_url}
+        time.sleep(0.35)
+
+    tail = _read_log_tail(log_path)
+    with LOCK:
+        if BEGINNER_JUPYTER_STATE is state:
+            _stop_beginner_jupyter()
+    raise ApiError(500, "等待零基础 Jupyter 启动超时", {"log": tail})
+
+
+def _start_exam(qid: str = "", mode: str = "single", qids: list[str] | None = None, closed_book: bool = False) -> dict:
+    global ACTIVE_SESSION
+
+    mode = (mode or "single").strip().lower()
+    if mode not in {"single", *BUNDLE_PRESETS.keys()}:
+        raise ApiError(400, f"不支持的考试模式：{mode}")
+    if importlib.util.find_spec("notebook") is None:
+        raise ApiError(500, "当前 Python 环境未安装 Jupyter Notebook，请先运行 安装环境.bat")
+
+    bundle_slots: list[dict] = []
+    if mode == "single":
+        if not re.fullmatch(r"\d+\.\d+\.\d+", qid or ""):
+            raise ApiError(400, "题号格式不正确")
+        source = SOURCE_ROOT / qid
+        if not source.is_dir():
+            raise ApiError(404, f"没有找到题目素材目录：{qid}")
+    else:
+        bundle_slots = _select_bundle_slots(mode, qids)
 
     with LOCK:
         if ACTIVE_SESSION and not ACTIVE_SESSION.get("submitted"):
@@ -154,7 +354,8 @@ def _start_exam(qid: str) -> dict:
         HISTORY_ROOT.mkdir(parents=True, exist_ok=True)
 
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        session_id = f"{stamp}_{qid}"
+        slug = qid if mode == "single" else mode
+        session_id = f"{stamp}_{slug}"
         workspace = EXAM_ROOT / session_id
         suffix = 1
         while workspace.exists():
@@ -162,28 +363,74 @@ def _start_exam(qid: str) -> dict:
             suffix += 1
         session_id = workspace.name
 
-        shutil.copytree(source, workspace)
-        initial_files = _list_relative_files(workspace)
+        bundle_items: list[dict] = []
+        if mode == "single":
+            shutil.copytree(SOURCE_ROOT / qid, workspace)
+            initial_files = _list_relative_files(workspace)
+            notebook = workspace / f"{qid}.ipynb"
+            if not notebook.exists():
+                notebooks = sorted(workspace.glob("*.ipynb"))
+                if not notebooks:
+                    shutil.rmtree(workspace, ignore_errors=True)
+                    raise ApiError(404, f"素材目录中没有找到 .ipynb：{qid}")
+                notebook = notebooks[0]
+            if closed_book:
+                _strip_notebook_hints(notebook)
+            duration = grading.duration_minutes(qid)
+            mode_label = ""
+            bundle_total_weight = None
+            first_rel = notebook.name
+            display_qid = qid
+            notebook_field = notebook.name
+        else:
+            workspace.mkdir(parents=True, exist_ok=True)
+            preset = BUNDLE_PRESETS[mode]
+            for slot in bundle_slots:
+                sub_name = f"{slot['code']}_{slot['qid']}"
+                sub_dir = workspace / sub_name
+                shutil.copytree(SOURCE_ROOT / slot["qid"], sub_dir)
+                sub_initial = sorted(_list_relative_files(sub_dir))
+                nb = sub_dir / f"{slot['qid']}.ipynb"
+                if not nb.exists():
+                    cands = sorted(sub_dir.glob("*.ipynb"))
+                    if not cands:
+                        shutil.rmtree(workspace, ignore_errors=True)
+                        raise ApiError(404, f"素材目录中没有找到 .ipynb：{slot['qid']}")
+                    nb = cands[0]
+                if closed_book:
+                    _strip_notebook_hints(nb)
+                bundle_items.append({
+                    "code": slot["code"],
+                    "name": slot["name"],
+                    "qid": slot["qid"],
+                    "weight": slot["weight"],
+                    "subdir": sub_name,
+                    "notebook": nb.name,
+                    "rel_notebook": f"{sub_name}/{nb.name}",
+                    "initial_files": sub_initial,
+                })
+            initial_files = _list_relative_files(workspace)
+            duration = preset["duration_minutes"]
+            mode_label = preset["label"]
+            bundle_total_weight = preset["total_weight"]
+            first_rel = bundle_items[0]["rel_notebook"]
+            display_qid = mode.upper()
+            notebook_field = first_rel
 
-        notebook = workspace / f"{qid}.ipynb"
-        if not notebook.exists():
-            notebooks = sorted(workspace.glob("*.ipynb"))
-            if not notebooks:
-                shutil.rmtree(workspace, ignore_errors=True)
-                raise ApiError(404, f"素材目录中没有找到 .ipynb：{qid}")
-            notebook = notebooks[0]
-
-        profile = QUESTION_PROFILES.get(qid, {})
-        duration = grading.duration_minutes(qid)
         started = _now_ms()
         deadline = started + duration * 60 * 1000
         meta = {
             "id": session_id,
-            "qid": qid,
+            "qid": display_qid,
+            "mode": mode,
+            "mode_label": mode_label,
+            "closed_book": bool(closed_book),
+            "bundle_total_weight": bundle_total_weight,
+            "bundle_items": bundle_items,
             "duration_minutes": duration,
             "started_at_ms": started,
             "deadline_ms": deadline,
-            "notebook": notebook.name,
+            "notebook": notebook_field,
         }
         (workspace / "_exam_session.json").write_text(
             json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -223,7 +470,7 @@ def _start_exam(qid: str) -> dict:
             **meta,
             "workspace": workspace,
             "initial_files": initial_files,
-            "jupyter_url": f"http://127.0.0.1:{JUPYTER_PORT}/tree/{quote(notebook.name)}",
+            "jupyter_url": f"http://127.0.0.1:{JUPYTER_PORT}/tree/{quote(first_rel, safe='/')}",
             "submitted": False,
             "_process": proc,
             "_log_handle": log_handle,
@@ -521,6 +768,123 @@ def _analyze_notebook(session: dict) -> dict:
     }
 
 
+def _analyze_bundle(session: dict) -> dict:
+    workspace: Path = session["workspace"]
+    bundle_items = session.get("bundle_items", [])
+    total_weight = int(session.get("bundle_total_weight") or sum(int(x.get("weight", 0)) for x in bundle_items) or 100)
+    bundle_reports: list[dict] = []
+    all_checks: list[dict] = []
+    all_errors: list[dict] = []
+    all_saved_errors: list[dict] = []
+    all_generated: list[str] = []
+    total_placeholders = 0
+    total_code_cells = 0
+    total_all_cells = 0
+    total_saved_exec = 0
+    total_auto_exec = 0
+    total_auto_ok = 0
+    weighted_sum = 0.0
+    any_engine_err: list[str] = []
+
+    for item in bundle_items:
+        sub_session = {
+            "workspace": workspace / item["subdir"],
+            "notebook": item["notebook"],
+            "qid": item["qid"],
+            "initial_files": set(item.get("initial_files", [])),
+        }
+        rep = _analyze_notebook(sub_session)
+        item_score = rep.get("score") or 0
+        item_weighted = round(item_score * item["weight"] / 100.0, 2)
+        weighted_sum += item_weighted
+        prefix = f"[模块{item['code']} {item['qid']}] "
+        for chk in rep.get("checks", []):
+            tagged = dict(chk)
+            tagged["label"] = prefix + str(chk.get("label", ""))
+            tagged["module_code"] = item["code"]
+            tagged["module_qid"] = item["qid"]
+            all_checks.append(tagged)
+        for err in rep.get("auto_errors", []):
+            e = dict(err)
+            e["module_code"] = item["code"]
+            e["module_qid"] = item["qid"]
+            all_errors.append(e)
+        for err in rep.get("saved_errors", []):
+            e = dict(err)
+            e["module_code"] = item["code"]
+            e["module_qid"] = item["qid"]
+            all_saved_errors.append(e)
+        for gen in rep.get("generated_files", []):
+            all_generated.append(f"{item['subdir']}/{gen}")
+        if rep.get("auto_engine_error"):
+            any_engine_err.append(f"{item['code']}({item['qid']}): {rep['auto_engine_error']}")
+        total_placeholders += int(rep.get("placeholders") or 0)
+        total_code_cells += int(rep.get("code_cells") or 0)
+        total_all_cells += int(rep.get("total_code_cells") or 0)
+        total_saved_exec += int(rep.get("saved_executed_cells") or 0)
+        total_auto_exec += int(rep.get("auto_executed_cells") or 0)
+        total_auto_ok += int(rep.get("auto_successful_cells") or 0)
+        bundle_reports.append({
+            "code": item["code"],
+            "name": item["name"],
+            "qid": item["qid"],
+            "weight": item["weight"],
+            "subdir": item["subdir"],
+            "notebook": item["notebook"],
+            "score": rep.get("score"),
+            "weighted_score": item_weighted,
+            "placeholders": rep.get("placeholders", 0),
+            "code_cells": rep.get("code_cells", 0),
+            "auto_successful_cells": rep.get("auto_successful_cells", 0),
+            "auto_errors": rep.get("auto_errors", []),
+            "checks": rep.get("checks", []),
+            "task_score_parts": rep.get("task_score_parts"),
+            "score_parts": rep.get("score_parts"),
+            "generated_files": rep.get("generated_files", []),
+        })
+
+    weighted_score = round(weighted_sum, 1)
+    normalized_score = round(weighted_sum / total_weight * 100) if total_weight > 0 else 0
+    if normalized_score == 100 and any(not x["ok"] for x in all_checks):
+        normalized_score = 99
+    score_note = (
+        f"省赛连考自动初评（{session.get('mode_label', '')}）："
+        f"按赛项模块权重加权得分 {weighted_score} / {total_weight}（折算百分制 {normalized_score} / 100）。"
+        "模块 E 中的书面设计文档、架构说明与演示答辩仍需结合仪表盘自评表人工验收。"
+    )
+    return {
+        "score": normalized_score,
+        "bundle_weighted_score": weighted_score,
+        "bundle_total_weight": total_weight,
+        "bundle_reports": bundle_reports,
+        "score_note": score_note,
+        "score_status": "graded",
+        "grading_version": 2,
+        "task_score_parts": None,
+        "generic_subtotal": None,
+        "checks": all_checks,
+        "placeholders": total_placeholders,
+        "code_cells": total_code_cells,
+        "total_code_cells": total_all_cells,
+        "saved_executed_cells": total_saved_exec,
+        "saved_errors": all_saved_errors,
+        "auto_execution_available": True,
+        "auto_executed_cells": total_auto_exec,
+        "auto_successful_cells": total_auto_ok,
+        "auto_errors": all_errors,
+        "auto_engine_error": "；".join(any_engine_err),
+        "executed_cells": total_auto_ok,
+        "errors": all_errors,
+        "generated_files": sorted(all_generated),
+        "score_parts": {
+            "structure": None,
+            "placeholders": None,
+            "execution": None,
+            "runtime": None,
+        },
+    }
+
+
 def _submit_exam(session_id: str) -> dict:
     global ACTIVE_SESSION, LAST_RESULT
     with LOCK:
@@ -530,11 +894,14 @@ def _submit_exam(session_id: str) -> dict:
         if session_id and session_id != session["id"]:
             raise ApiError(409, "提交的考试会话与当前会话不一致")
 
-        report = _analyze_notebook(session)
+        report = _analyze_bundle(session) if session.get("bundle_items") else _analyze_notebook(session)
         submitted_at = _now_ms()
         report.update({
             "id": session["id"],
             "qid": session["qid"],
+            "mode": session.get("mode", "single"),
+            "mode_label": session.get("mode_label", ""),
+            "closed_book": bool(session.get("closed_book", False)),
             "notebook": session["notebook"],
             "started_at_ms": session["started_at_ms"],
             "submitted_at_ms": submitted_at,
@@ -587,11 +954,29 @@ def _record_from_folder(folder: Path, status: str) -> dict | None:
     if not qid:
         m = re.search(r"(\d+\.\d+\.\d+)", folder.name)
         qid = m.group(1) if m else "未知"
+    mode = str(meta.get("mode") or score.get("mode") or "single")
+    mode_label = str(meta.get("mode_label") or score.get("mode_label") or "")
+    closed_book = bool(meta.get("closed_book") or score.get("closed_book"))
+    bundle_items = meta.get("bundle_items") or []
     notebook_name = str(meta.get("notebook") or score.get("notebook") or f"{qid}.ipynb")
     notebook_path = folder / notebook_name
+    has_nb = notebook_path.exists()
+    if not has_nb and bundle_items:
+        has_nb = any((folder / str(it.get("rel_notebook", ""))).exists() for it in bundle_items)
+    bundle_reports = score.get("bundle_reports") or []
     return {
         "id": folder.name,
         "qid": qid,
+        "mode": mode,
+        "mode_label": mode_label,
+        "closed_book": closed_book,
+        "bundle_qids": [it.get("qid") for it in bundle_items if it.get("qid")],
+        "bundle_weighted_score": score.get("bundle_weighted_score"),
+        "bundle_total_weight": score.get("bundle_total_weight") or meta.get("bundle_total_weight"),
+        "bundle_module_scores": [
+            {"code": br.get("code"), "qid": br.get("qid"), "score": br.get("score"), "weight": br.get("weight")}
+            for br in bundle_reports
+        ],
         "status": status,
         "notebook": notebook_name,
         "started_at_ms": int(meta.get("started_at_ms") or score.get("started_at_ms") or int(folder.stat().st_mtime * 1000)),
@@ -600,7 +985,7 @@ def _record_from_folder(folder: Path, status: str) -> dict | None:
         "submitted_at_ms": int(score.get("submitted_at_ms") or 0),
         "elapsed_seconds": int(score.get("elapsed_seconds") or 0),
         "score": score.get("score"),
-        "has_notebook": notebook_path.exists(),
+        "has_notebook": has_nb,
         "folder": str(folder),
     }
 
@@ -680,12 +1065,78 @@ def _output_for_review(output: dict) -> dict:
     return {"type": typ, "text": ""}
 
 
+def _extract_notebook_cells(notebook: dict, module_meta: dict | None = None) -> list[dict]:
+    cells = []
+    for index, cell in enumerate(notebook.get("cells", []), start=1):
+        typ = cell.get("cell_type", "")
+        if typ not in {"code", "markdown", "raw"}:
+            continue
+        item = {
+            "index": index,
+            "cell_type": typ,
+            "source": _cell_source(cell),
+            "execution_count": cell.get("execution_count"),
+            "outputs": [],
+        }
+        if module_meta:
+            item.update(module_meta)
+        if typ == "code":
+            item["outputs"] = [_output_for_review(o) for o in (cell.get("outputs", []) or [])]
+        cells.append(item)
+    return cells
+
+
 def _get_exam_record(record_id: str) -> dict:
     folder, status = _locate_record(record_id)
     meta = _read_json(folder / "_exam_session.json")
     score = _read_json(folder / "score.json") if (folder / "score.json").exists() else {}
     qid = str(meta.get("qid") or score.get("qid") or "")
     notebook_name = str(meta.get("notebook") or score.get("notebook") or f"{qid}.ipynb")
+    bundle_items = meta.get("bundle_items") or []
+
+    if bundle_items:
+        cells: list[dict] = []
+        for item in bundle_items:
+            rel_nb = str(item.get("rel_notebook") or f"{item.get('subdir', '')}/{item.get('notebook', '')}")
+            nb_path = folder / rel_nb
+            cells.append({
+                "index": 0,
+                "cell_type": "section",
+                "source": f"模块 {item.get('code', '')} · {item.get('qid', '')}（{item.get('name', '')} · 权重 {item.get('weight', '')} 分）",
+                "module_code": item.get("code", ""),
+                "module_qid": item.get("qid", ""),
+                "execution_count": None,
+                "outputs": [],
+            })
+            if nb_path.exists():
+                try:
+                    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+                    cells.extend(_extract_notebook_cells(nb, {
+                        "module_code": item.get("code", ""),
+                        "module_qid": item.get("qid", ""),
+                    }))
+                except Exception as exc:
+                    cells.append({
+                        "index": 0,
+                        "cell_type": "raw",
+                        "source": f"无法读取模块 Notebook：{exc}",
+                        "execution_count": None,
+                        "outputs": [],
+                    })
+        return {
+            "id": record_id,
+            "qid": qid,
+            "mode": str(meta.get("mode") or score.get("mode") or "bundle"),
+            "mode_label": str(meta.get("mode_label") or score.get("mode_label") or ""),
+            "closed_book": bool(meta.get("closed_book") or score.get("closed_book")),
+            "bundle_items": [{k: v for k, v in it.items() if k != "initial_files"} for it in bundle_items],
+            "status": status,
+            "notebook": notebook_name,
+            "meta": meta,
+            "score": score,
+            "cells": cells,
+        }
+
     notebook_path = folder / notebook_name
     if not notebook_path.exists():
         candidates = sorted(folder.glob("*.ipynb"))
@@ -699,30 +1150,18 @@ def _get_exam_record(record_id: str) -> dict:
     except Exception as exc:
         raise ApiError(500, f"无法读取记录中的 Notebook：{exc}")
 
-    cells = []
-    for index, cell in enumerate(notebook.get("cells", []), start=1):
-        typ = cell.get("cell_type", "")
-        if typ not in {"code", "markdown", "raw"}:
-            continue
-        item = {
-            "index": index,
-            "cell_type": typ,
-            "source": _cell_source(cell),
-            "execution_count": cell.get("execution_count"),
-            "outputs": [],
-        }
-        if typ == "code":
-            item["outputs"] = [_output_for_review(o) for o in (cell.get("outputs", []) or [])]
-        cells.append(item)
-
     return {
         "id": record_id,
         "qid": qid,
+        "mode": str(meta.get("mode") or score.get("mode") or "single"),
+        "mode_label": str(meta.get("mode_label") or score.get("mode_label") or ""),
+        "closed_book": bool(meta.get("closed_book") or score.get("closed_book")),
+        "bundle_items": [],
         "status": status,
         "notebook": notebook_name,
         "meta": meta,
         "score": score,
-        "cells": cells,
+        "cells": _extract_notebook_cells(notebook),
     }
 
 
@@ -736,7 +1175,12 @@ def _system_status() -> dict:
         "nbformat_installed": importlib.util.find_spec("nbformat") is not None,
         "nbclient_installed": importlib.util.find_spec("nbclient") is not None,
         "jupyter_port": JUPYTER_PORT,
+        "beginner_jupyter_port": BEGINNER_JUPYTER_PORT,
         "source_root_exists": SOURCE_ROOT.is_dir(),
+        "bundle_modes": {
+            k: {"label": v["label"], "duration_minutes": v["duration_minutes"], "total_weight": v["total_weight"]}
+            for k, v in BUNDLE_PRESETS.items()
+        },
     }
 
 
@@ -780,6 +1224,9 @@ class PracticalHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         try:
+            if path == "/api/beginner/jupyter/status":
+                self._send_json(200, {"ok": True, **_beginner_jupyter_status()})
+                return
             if path == "/api/beginner/grades":
                 grades = {}
                 if BEGINNER_GRADE_ROOT.is_dir():
@@ -843,12 +1290,24 @@ class PracticalHandler(SimpleHTTPRequestHandler):
         try:
             body = self._read_json()
             if path == "/api/exam/start":
-                session = _start_exam(str(body.get("qid", "")).strip())
+                mode = str(body.get("mode", "single") or "single").strip().lower()
+                qids = body.get("qids") if isinstance(body.get("qids"), list) else None
+                closed_book = bool(body.get("closed_book", False))
+                session = _start_exam(
+                    str(body.get("qid", "")).strip(),
+                    mode=mode,
+                    qids=qids,
+                    closed_book=closed_book,
+                )
                 self._send_json(200, {"ok": True, "session": session})
                 return
             if path == "/api/exam/submit":
                 report = _submit_exam(str(body.get("session_id", "")).strip())
                 self._send_json(200, {"ok": True, "report": report})
+                return
+            if path == "/api/beginner/jupyter/start":
+                info = _start_beginner_jupyter(str(body.get("path", "")).strip())
+                self._send_json(200, {"ok": True, **info})
                 return
             self._send_json(404, {"ok": False, "message": "未知 API"})
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
@@ -875,4 +1334,5 @@ if __name__ == "__main__":
     finally:
         with LOCK:
             _stop_jupyter(ACTIVE_SESSION)
+            _stop_beginner_jupyter()
         server.server_close()

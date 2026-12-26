@@ -36,16 +36,19 @@ REQUIRED_TODO_DETAILS = {
     "6.3.4": "min_size=max_size=128",
     "6.3.5": "nn.BCEWithLogitsLoss()",
     "6.3.6": "age_gender_prediction.png",
+    "6.3.7": "diffusion_samples.png",
     "6.4.1": "max_iter=1000",
     "6.4.2": "window=5",
     "6.4.3": "random_state=42",
     "6.4.4": "dim_feedforward=64",
     "6.4.5": "temperature=0.3",
+    "6.4.6": "seq2seq_results.csv",
     "6.5.1": "OPENAI_BASE_URL",
     "6.5.2": "response_format=json_object",
     "6.5.3": "analyzer=char",
     "6.5.4": "lora_dropout=0.05",
     "6.5.5": "evaluation_results.csv",
+    "6.5.6": "agent_eval.csv",
 }
 
 
@@ -62,7 +65,7 @@ def main() -> None:
         source = (ROOT / name).read_text(encoding="utf-8-sig")
         ast.parse(source, filename=name)
 
-    print("[2/4] 重新生成 27 道强化题")
+    print("[2/4] 重新生成 30 道强化题")
     subprocess.run(
         [sys.executable, str(ROOT / "生成竞赛强化训练.py"), "--force"],
         cwd=ROOT,
@@ -70,8 +73,8 @@ def main() -> None:
     )
 
     print("[3/4] 检查 Notebook、TODO 与占位符")
-    ids = [f"6.{module}.{index}" for module in range(1, 6) for index in range(1, 6)] + ["6.2.6", "6.3.6"]
-    assert len(ids) == 27
+    ids = [f"6.{module}.{index}" for module in range(1, 6) for index in range(1, 6)] + ["6.2.6", "6.3.6", "6.3.7", "6.4.6", "6.5.6"]
+    assert len(ids) == 30
     for qid in ids:
         path = SRC / qid / f"{qid}.ipynb"
         assert path.is_file(), f"{qid}: Notebook 不存在"
@@ -122,7 +125,7 @@ def main() -> None:
         answer = reference_answers.get_reference_answer(qid, ROOT)
         ast.parse(answer["code"], filename=f"{qid}_完整答案.py")
 
-    print("OK：27 道强化题均已生成，参考答案与占位符匹配，完整代码语法有效")
+    print("OK：30 道强化题均已生成，参考答案与占位符匹配，完整代码语法有效")
 
 
 if __name__ == "__main__":

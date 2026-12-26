@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026 福建省人工智能工程技术职业技能竞赛 · 备考总览</title>
+<style>
+:root{color-scheme:light;--bg:#f1f5f9;--paper:#fff;--border:#dce4ef;--ink:#0f172a;--muted:#64748b;--blue:#2563eb;--teal:#0f766e;--green:#15803d;--amber:#b45309;--red:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft YaHei",system-ui,sans-serif;line-height:1.6}
+header{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:16px clamp(16px,4vw,42px);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;font-size:13px;color:#cbd5e1}
+.nav-links{display:flex;gap:8px;flex-wrap:wrap}
+.nav-links a{color:#fff;text-decoration:none;font-size:13px;padding:7px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1)}
+.nav-links a:hover{background:rgba(255,255,255,.2)}
+.nav-links a.primary{background:#2563eb;border-color:#60a5fa;font-weight:700}
+main{max-width:1420px;margin:0 auto;padding:18px;display:grid;gap:16px}
+.card{background:var(--paper);border:1px solid var(--border);border-radius:12px;padding:18px 20px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.card h2{margin:0 0 10px;font-size:17px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:13px}
+.hero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:10px}
+.kpi{background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px}
+.kpi.main{background:linear-gradient(135deg,#eff6ff,#f0fdf4);border-color:#93c5fd}
+.kpi-label{font-size:12px;color:var(--muted);font-weight:700}
+.kpi-val{font-size:28px;font-weight:800;margin:4px 0;color:var(--ink)}
+.kpi.main .kpi-val{color:#1d4ed8}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.pill.ok{background:#dcfce7;color:#166534}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:#b91c1c}.pill.info{background:#dbeafe;color:#1d4ed8}
+.steps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px}
+.step-item{border:1px solid #bfdbfe;background:#f8fafc;border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.step-item b{font-size:14px;color:#1e3a8a}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 11px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);font-size:12px;font-weight:700;text-decoration:none;cursor:pointer;width:fit-content}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:#1d4ed8;color:#fff}
+.mod-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mod-card{border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.mod-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.mod-title{font-weight:800;font-size:15px}
+.bar{height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+.bar>span{display:block;height:100%;background:var(--blue);transition:width .25s}
+.qid-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.qid-chip{font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;text-decoration:none;font-family:Consolas,monospace}
+.qid-chip:hover{border-color:var(--blue);color:var(--blue)}
+.qid-chip.pass{background:#dcfce7;border-color:#86efac;color:#166534;font-weight:700}
+.qid-chip.try{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.qid-chip.must{box-shadow:inset 0 0 0 1px #f59e0b}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f8fafc;font-weight:700}
+code{font-family:Consolas,monospace;background:#eef2f7;padding:1px 5px;border-radius:4px;font-size:12px}
+.checklist{display:grid;gap:8px;margin-top:8px}
+.check-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#f8fafc;cursor:pointer}
+.check-row input{margin-top:4px;accent-color:var(--blue)}
+.check-row.checked{background:#f0fdf4;border-color:#86efac}
+.rule-box{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px}
+.rule-item{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🏆 2026 福建省人工智能工程技术职业技能竞赛 · 备考总览</h1>
+    <p>依据赛项规程：理论（60分钟 · 15%）+ 实操（上午 A+B+E 150分钟 70分 + 下午 C+D 150分钟 30分 · 85%）</p>
+  </div>
+  <nav class="nav-links">
+    <a href="beginner_course.html">📘 零基础五模块</a>
+    <a class="primary" href="practice.html">💻 实操训练与理论题库</a>
+    <a href="practice.html?question=6.5.6">🤖 竞赛强化题</a>
+  </nav>
+</header>
+
+<main>
+  <section class="card">
+    <h2>
+      <span>一、省赛模拟综合总分与进度总览</span>
+      <span id="serverStatus" class="pill info">正在读取本地考试记录...</span>
+    </h2>
+    <div class="muted">总分公式：<code>理论成绩 × 15% + 实操五模块加权分 × 85%</code>（同分优先比较顺序：模块 E &gt; 模块 D &gt; 模块 C &gt; 模块 B &gt; 模块 A）</div>
+    <div id="heroGrid" class="hero-grid"></div>
+  </section>
+
+  <section class="card">
+    <h2><span>二、智能下一步备考建议</span><span class="muted">根据你当前的零基础进度、理论模考与实操各模块短板自动生成</span></h2>
+    <div id="nextSteps" class="steps-grid"></div>
+  </section>
+
+  <section class="card">
+    <h2><span>三、A–E 五模块掌控看板（30 节基础课 + 5 样题 + 30 强化题）</span><span class="muted">绿色=实操≥80分 · 黄色=已考待冲刺 · 橙框=省赛必做</span></h2>
+    <div id="moduleGrid" class="mod-grid"></div>
+  </section>
+
+  <div class="two-col">
+    <section class="card">
+      <h2>
+        <span>四、模块 E 主观交付与答辩自评表（占实操 30%）</span>
+        <span id="modEScoreBadge" class="pill info">自评 0 / 100</span>
+      </h2>
+      <div class="muted">模块 E 除 Notebook 自动代码分外，省赛还会人工评估需求分析、技术选型、架构文档、评测报告、交互展示与答辩表现。完成后逐项打勾自检：</div>
+      <div id="modEChecklist" class="checklist"></div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" id="resetModE">清空自评勾选</button>
+        <a class="btn primary" href="practice.html?question=6.5.6">前往最新 E6 智能体综合题</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span>五、近期模考记录（实操 + 理论 60 分钟模考）</span><a class="btn" href="practice.html">进入模拟考试</a></h2>
+      <div id="recentHistory"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2><span>六、PyTorch ↔ TensorFlow/Keras 赛场高频 API 速查对照</span><span class="muted">赛项规程同时列出 PyTorch 与 TensorFlow，考前对照记忆避免跨框架写错 API</span></h2>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr><th>任务环节</th><th>PyTorch 写法</th><th>TensorFlow / Keras 写法</th></tr></thead>
+        <tbody id="fwCompareBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span>七、福建省赛赛项规程关键信息速览</span></h2>
+    <div class="rule-box">
+      <div class="rule-item"><b>理论考试</b><br>60 分钟 · 满分 100 分 · 权重 15%<br><span class="muted">机考（单选/多选/填空），及格线 60 分</span></div>
+      <div class="rule-item"><b>上午场实操</b><br>150 分钟 · 满分 70 分<br><span class="muted">模块 A（20分）+ 模块 B（20分）+ 模块 E（30分）</span></div>
+      <div class="rule-item"><b>下午场实操</b><br>150 分钟 · 满分 30 分<br><span class="muted">模块 C（15分）+ 模块 D（15分）</span></div>
+      <div class="rule-item"><b>核心软件栈</b><br>OpenCV · NumPy · Pandas · Scikit-learn<br><span class="muted">Matplotlib · PyTorch · TensorFlow · NLTK · spaCy · Transformers</span></div>
+    </div>
+  </section>
+</main>
+
+<script src="beginner_course_data.js"></script>
+<script src="competition_advanced_catalog.js"></script>
+<script src="competition_guidance.js"></script>
+<script src="competition_blanks_bank.js"></script>
+<script src="competition_theory_bank.js"></script>
+<script>
+"use strict";
+(function(){
+  const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const readLS = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k) || ""); return v ?? fallback; } catch(_) { return fallback; } };
+
+  const MODULES = [
+    {code:"A", name:"数据采集与处理", weight:20, session:"上午场", sample:"5.1.1", qids:["5.1.1","6.1.1","6.1.2","6.1.3","6.1.4","6.1.5","6.1.6"], must:["5.1.1","6.1.1","6.1.2","6.1.6"]},
+    {code:"B", name:"传统机器学习与特征工程", weight:20, session:"上午场", sample:"5.1.2", qids:["5.1.2","6.2.1","6.2.2","6.2.3","6.2.4","6.2.5"], must:["5.1.2","6.2.1","6.2.2","6.2.4"]},
+    {code:"C", name:"计算机视觉与深度学习", weight:15, session:"下午场", sample:"5.1.3", qids:["5.1.3","6.3.1","6.3.2","6.3.3","6.3.4","6.3.5","6.3.6","6.3.7"], must:["5.1.3","6.3.1","6.3.4","6.3.7"]},
+    {code:"D", name:"自然语言处理与文本分析", weight:15, session:"下午场", sample:"5.1.4", qids:["5.1.4","6.4.1","6.4.2","6.4.3","6.4.4","6.4.5","6.4.6"], must:["5.1.4","6.4.1","6.4.3","6.4.6"]},
+    {code:"E", name:"智能体与系统综合应用", weight:30, session:"上午场", sample:"5.1.5", qids:["5.1.5","6.5.1","6.5.2","6.5.3","6.5.4","6.5.5","6.5.6"], must:["5.1.5","6.5.1","6.5.5","6.5.6"]}
+  ];
+
+  const MOD_E_RUBRIC = [
+    {id:"req", weight:15, title:"业务需求与边界说明（architecture.md / 需求分析）", desc:"清晰写出输入数据源、目标用户、功能边界、约束条件及合规性说明。"},
+    {id:"design", weight:15, title:"技术选型与多方案对比", desc:"说明为何选择当前模型/检索/Agent 路由策略，并给出无外网/无 API Key 时的离线回退方案。"},
+    {id:"code", weight:20, title:"工程规范与一键可复现性", desc:"代码无硬编码密钥、全链路使用 UTF-8、无遗留占位符、从上到下 Restart & Run All 无报错。"},
+    {id:"eval", weight:20, title:"定量评测指标与误差分析（test_report.md）", desc:"输出 Recall@K / Hit@K / Faithfulness / 延迟统计表，并列出至少 2 个失败案例及改进思路。"},
+    {id:"ui", weight:15, title:"可运行交互界面或服务原型（web_app.py）", desc:"能展示端到端调用流程、引用来源或工具调用日志，界面整洁清晰。"},
+    {id:"demo", weight:15, title:"现场演示路径与答辩要点准备", desc:"提前演练 3 分钟展示顺序（场景痛点→系统架构→实测数据→安全伦理与局限）。"}
+  ];
+
+  const MOD_E_KEY = "ai_trainer_module_e_selfcheck_v1";
+  let modEChecked = readLS(MOD_E_KEY, {});
+  if (!modEChecked || typeof modEChecked !== "object" || Array.isArray(modEChecked)) modEChecked = {};
+
+  const beginnerQuiz = readLS("ai_trainer_beginner_course_v1", {});
+  const beginnerPractice = readLS("ai_trainer_beginner_practice_v1", {});
+  const theoryState = readLS("ai_trainer_competition_theory_v1", {});
+  const theoryExams = Array.isArray(readLS("ai_trainer_competition_theory_exams_v1", [])) ? readLS("ai_trainer_competition_theory_exams_v1", []) : [];
+  const drillStats = readLS("ai3_practical_stats_v1", {});
+
+  function renderFrameworkCompare(){
+    const rows = window.FRAMEWORK_COMPARE || [];
+    document.getElementById("fwCompareBody").innerHTML = rows.map(r =>
+      `<tr><td><b>${esc(r.topic)}</b></td><td><code>${esc(r.pytorch)}</code></td><td><code>${esc(r.tf)}</code></td></tr>`
+    ).join("") || '<tr><td colspan="3" class="muted">未加载框架对照数据。</td></tr>';
+  }
+
+  function renderModEChecklist(){
+    let total = 0;
+    const html = MOD_E_RUBRIC.map(it => {
+      const checked = !!modEChecked[it.id];
+      if (checked) total += it.weight;
+      return `<label class="check-row ${checked ? "checked" : ""}">
+        <input type="checkbox" data-rubric="${esc(it.id)}" ${checked ? "checked" : ""}>
+        <div><b>${esc(it.title)}（${it.weight}分）</b><div class="muted">${esc(it.desc)}</div></div>
+      </label>`;
+    }).join("");
+    document.getElementById("modEChecklist").innerHTML = html;
+    const badge = document.getElementById("modEScoreBadge");
+    badge.textContent = `自评 ${total} / 100`;
+    badge.className = "pill " + (total >= 80 ? "ok" : total >= 60 ? "warn" : "info");
+    document.querySelectorAll("#modEChecklist input[data-rubric]").forEach(cb => {
+      cb.addEventListener("change", () => {
+        modEChecked[cb.dataset.rubric] = cb.checked;
+        try { localStorage.setItem(MOD_E_KEY, JSON.stringify(modEChecked)); } catch(_) {}
+        renderModEChecklist();
+      });
+    });
+  }
+
+  document.getElementById("resetModE").addEventListener("click", () => {
+    modEChecked = {};
+    try { localStorage.setItem(MOD_E_KEY, "{}"); } catch(_) {}
+    renderModEChecklist();
+  });
+
+  function computeData(examRecords, beginnerGrades){
+    // Map best practical score per qid across single & bundle submitted exams
+    const bestByQid = {};
+    let hasBundleMorning = false, hasBundleAfternoon = false;
+    for (const rec of examRecords || []) {
+      if (rec.status !== "submitted") continue;
+      if (rec.mode === "morning_abe") hasBundleMorning = true;
+      if (rec.mode === "afternoon_cd") hasBundleAfternoon = true;
+      if (rec.mode && rec.mode !== "single" && Array.isArray(rec.bundle_module_scores)) {
+        for (const m of rec.bundle_module_scores) {
+          if (m.qid && typeof m.score === "number") {
+            bestByQid[m.qid] = Math.max(bestByQid[m.qid] ?? -1, m.score);
+          }
+        }
+      } else if (rec.qid && typeof rec.score === "number") {
+        bestByQid[rec.qid] = Math.max(bestByQid[rec.qid] ?? -1, rec.score);
+      }
+    }
+
+    // Beginner lessons completion
+    const courseModules = (window.BEGINNER_COURSE && window.BEGINNER_COURSE.modules) || [];
+    const lessonDone = id => {
+      const q = !!beginnerQuiz[id];
+      const p = beginnerPractice[id] || {};
+      const g = !!(beginnerGrades && beginnerGrades[id] && beginnerGrades[id].passed);
+      return q && (p.run || p.challenge || g);
+    };
+    const beginnerByMod = {};
+    let beginnerTotal = 0, beginnerDoneCount = 0;
+    for (const cm of courseModules) {
+      const steps = cm.steps || [];
+      const doneList = steps.filter(s => lessonDone(s.id));
+      const nextStep = steps.find(s => !lessonDone(s.id)) || steps[0];
+      beginnerByMod[cm.id] = {done: doneList.length, total: steps.length, nextId: nextStep ? nextStep.id : `${cm.id}1`};
+      beginnerTotal += steps.length;
+      beginnerDoneCount += doneList.length;
+    }
+
+    // Module practical scores (use average of scored exercises in module, weighted towards best)
+    const modStats = MODULES.map(m => {
+      const scored = m.qids.filter(q => typeof bestByQid[q] === "number");
+      const avg = scored.length ? Math.round(scored.reduce((s, q) => s + bestByQid[q], 0) / scored.length) : 0;
+      const best = scored.length ? Math.max(...scored.map(q => bestByQid[q])) : 0;
+      const mustDone = m.must.filter(q => (bestByQid[q] ?? -1) >= 80).length;
+      return {
+        ...m,
+        scoredCount: scored.length,
+        avgScore: avg,
+        bestScore: best,
+        weightedContribution: +(avg * m.weight / 100).toFixed(1),
+        mustDone,
+        beginner: beginnerByMod[m.code] || {done:0, total:6, nextId:`${m.code}1`}
+      };
+    });
+
+    const practicalScore = +(modStats.reduce((s, m) => s + m.weightedContribution, 0)).toFixed(1);
+
+    // Theory score: prefer best 60-min mock exam, fallback to practiced accuracy
+    const theoryTotal = (window.COMPETITION_THEORY_BANK && Array.isArray(window.COMPETITION_THEORY_BANK.questions) && window.COMPETITION_THEORY_BANK.questions.length) || 456;
+    const theoryEntries = Object.values(theoryState && typeof theoryState === "object" && !Array.isArray(theoryState) ? theoryState : {}).filter(r => r && typeof r === "object" && "lastCorrect" in r);
+    const practicedCount = theoryEntries.length;
+    const rightCount = theoryEntries.filter(r => r.lastCorrect === true).length;
+    const wrongCount = theoryEntries.filter(r => r.lastCorrect === false).length;
+    let theoryScore = 0, theorySource = "尚未参加 60 分钟理论模考";
+    if (theoryExams.length) {
+      const bestExam = theoryExams.reduce((a, b) => ((b.score || 0) > (a.score || 0) ? b : a), theoryExams[0]);
+      theoryScore = +(bestExam.score || 0).toFixed(1);
+      theorySource = `60分钟模考最高分（共 ${theoryExams.length} 次）`;
+    } else if (practicedCount > 0) {
+      theoryScore = +(rightCount / practicedCount * 100).toFixed(1);
+      theorySource = `刷题估算（已刷 ${practicedCount}/${theoryTotal} 题，建议考一次 60 分钟模考）`;
+    }
+
+    const finalScore = +(theoryScore * 0.15 + practicalScore * 0.85).toFixed(1);
+    const drillDone = Object.values(drillStats || {}).filter(v => v && (v.right > 0 || v.total > 0)).length;
+
+    return {bestByQid, modStats, practicalScore, theoryScore, theorySource, theoryTotal, practicedCount, wrongCount, finalScore, beginnerDoneCount, beginnerTotal, drillDone, hasBundleMorning, hasBundleAfternoon};
+  }
+
+  function renderDashboard(examRecords, beginnerGrades, serverOk){
+    const badge = document.getElementById("serverStatus");
+    badge.textContent = serverOk ? `已连接本地服务 · 读取 ${examRecords.length} 条实操记录` : "离线静态模式（启动服务后可同步实操成绩）";
+    badge.className = "pill " + (serverOk ? "ok" : "warn");
+
+    const d = computeData(examRecords, beginnerGrades);
+    const levelPill = d.finalScore >= 85 ? '<span class="pill ok">冲金梯队</span>' : d.finalScore >= 70 ? '<span class="pill info">获奖潜力</span>' : d.finalScore >= 60 ? '<span class="pill warn">达到及格线</span>' : '<span class="pill bad">基础夯实期</span>';
+
+    document.getElementById("heroGrid").innerHTML = `
+      <div class="kpi main">
+        <div class="kpi-label">折算省赛模拟总分 ${levelPill}</div>
+        <div class="kpi-val">${d.finalScore} <span style="font-size:14px;font-weight:600">/ 100</span></div>
+        <div class="muted">理论 ${d.theoryScore}×15% + 实操 ${d.practicalScore}×85%</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">理论成绩（权重 15%）</div>
+        <div class="kpi-val">${d.theoryScore} <span style="font-size:14px;font-weight:600">/ 100</span></div>
+        <div class="muted">${esc(d.theorySource)} · 错题本 ${d.wrongCount} 题</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">实操五模块加权（权重 85%）</div>
+        <div class="kpi-val">${d.practicalScore} <span style="font-size:14px;font-weight:600">/ 100</span></div>
+        <div class="muted">A(20) + B(20) + C(15) + D(15) + E(30)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">零基础五模块课程</div>
+        <div class="kpi-val">${d.beginnerDoneCount} <span style="font-size:14px;font-weight:600">/ ${d.beginnerTotal || 30} 节</span></div>
+        <div class="muted">覆盖全部 A–E 前置编程与框架技能</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">省赛连考真题实战</div>
+        <div class="kpi-val">${(d.hasBundleMorning?1:0)+(d.hasBundleAfternoon?1:0)} <span style="font-size:14px;font-weight:600">/ 2 场</span></div>
+        <div class="muted">上午场(A+B+E) ${d.hasBundleMorning?"✓":"未考"} · 下午场(C+D) ${d.hasBundleAfternoon?"✓":"未考"}</div>
+      </div>`;
+
+    // Next-step smart recommendations
+    const recs = [];
+    const weakest = [...d.modStats].sort((a, b) => (a.avgScore - b.avgScore) || (b.weight - a.weight))[0];
+    if (d.beginnerDoneCount < (d.beginnerTotal || 30)) {
+      const nextMod = d.modStats.find(m => m.beginner.done < m.beginner.total) || weakest;
+      recs.push({
+        title: `1. 推进零基础课程：模块 ${nextMod.code}（${nextMod.name}）`,
+        desc: `当前已完成 ${nextMod.beginner.done}/${nextMod.beginner.total} 节，建议先学 ${nextMod.beginner.nextId} 并在 Jupyter 中跑通示例。`,
+        href: `beginner_course.html#${encodeURIComponent(nextMod.beginner.nextId)}`,
+        btn: `继续学习 ${nextMod.beginner.nextId}`
+      });
+    }
+    if (weakest) {
+      const nextQ = weakest.must.find(q => (d.bestByQid[q] ?? -1) < 80) || weakest.qids[0];
+      recs.push({
+        title: `2. 攻克实操提分最快的模块 ${weakest.code}（权重 ${weakest.weight} 分）`,
+        desc: `模块 ${weakest.code} 当前平均分 ${weakest.avgScore}，优先拿下省赛必做题 ${nextQ}（目标 ≥ 80 分）。`,
+        href: `practice.html?question=${encodeURIComponent(nextQ)}`,
+        btn: `去练 ${nextQ}`
+      });
+    }
+    if (!theoryExams.length) {
+      recs.push({
+        title: "3. 完成首次 60 分钟省赛理论模拟考",
+        desc: `题库共 ${d.theoryTotal} 题（含 8 大主题分类与解析）。立即抽卷（单选60+多选20+填空10）摸底理论真实水平。`,
+        href: "practice.html",
+        btn: "进入理论题库模考"
+      });
+    } else if (d.wrongCount > 0) {
+      recs.push({
+        title: `3. 清空理论错题本（剩余 ${d.wrongCount} 题）`,
+        desc: "理论 60 分及格且占总分 15%，考前将错题本全部复刷至零错误最稳妥。",
+        href: "practice.html",
+        btn: "去刷理论错题本"
+      });
+    }
+    if (!d.hasBundleMorning || !d.hasBundleAfternoon) {
+      recs.push({
+        title: "4. 演练 150 分钟省赛上下午连考（建议勾选闭卷模式）",
+        desc: `还缺 ${!d.hasBundleMorning ? "上午场(A+B+E)" : ""}${!d.hasBundleMorning && !d.hasBundleAfternoon ? " 与 " : ""}${!d.hasBundleAfternoon ? "下午场(C+D)" : ""} 完整时间压力演练。`,
+        href: "practice.html?question=6.1.1",
+        btn: "前往连考入口"
+      });
+    }
+    document.getElementById("nextSteps").innerHTML = recs.map(r =>
+      `<div class="step-item"><b>${esc(r.title)}</b><div class="muted">${esc(r.desc)}</div><a class="btn primary" href="${esc(r.href)}">${esc(r.btn)}</a></div>`
+    ).join("");
+
+    // Module cards
+    document.getElementById("moduleGrid").innerHTML = d.modStats.map(m => {
+      const bPct = m.beginner.total ? Math.round(m.beginner.done / m.beginner.total * 100) : 0;
+      const chips = m.qids.map(q => {
+        const sc = d.bestByQid[q];
+        const cls = sc >= 80 ? "pass" : sc >= 0 ? "try" : "";
+        const isMust = m.must.includes(q);
+        const label = sc >= 0 ? `${q} (${sc})` : q;
+        return `<a class="qid-chip ${cls} ${isMust ? "must" : ""}" href="practice.html?question=${encodeURIComponent(q)}" title="${isMust ? "省赛必做" : "进阶强化"}${sc >= 0 ? " · 最高 " + sc + " 分" : " · 尚未模拟考"}">${esc(label)}</a>`;
+      }).join("");
+      return `<div class="mod-card">
+        <div class="mod-head">
+          <div>
+            <div class="mod-title">模块 ${esc(m.code)} · ${esc(m.name)}</div>
+            <div class="muted">${esc(m.session)} · 权重 <b>${m.weight} 分</b> · 必做达标 ${m.mustDone}/${m.must.length}</div>
+          </div>
+          <span class="pill ${m.avgScore >= 80 ? "ok" : m.avgScore >= 60 ? "warn" : "info"}">${m.avgScore} 分</span>
+        </div>
+        <div>
+          <div class="muted" style="display:flex;justify-content:space-between"><span>零基础课 ${m.beginner.done}/${m.beginner.total}</span><span>${bPct}%</span></div>
+          <div class="bar"><span style="width:${bPct}%"></span></div>
+        </div>
+        <div class="qid-list">${chips}</div>
+        <div style="display:flex;gap:8px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
+          <a class="btn" href="beginner_course.html#${encodeURIComponent(m.beginner.nextId)}">基础课 ${esc(m.beginner.nextId)}</a>
+          <a class="btn primary" href="practice.html?question=${encodeURIComponent(m.must[0])}">练习核心题</a>
+        </div>
+      </div>`;
+    }).join("");
+
+    // Recent exam history (practical + theory)
+    const practicalRows = (examRecords || []).slice(0, 6).map(r => {
+      const name = r.mode_label || r.qid;
+      const scoreTxt = r.mode && r.mode !== "single" && r.bundle_weighted_score != null
+        ? `${r.bundle_weighted_score}/${r.bundle_total_weight} (${r.score}%)`
+        : r.score != null ? `${r.score}/100` : "进行中/未提交";
+      const dt = r.started_at_ms ? new Date(r.started_at_ms).toLocaleString() : "-";
+      return `<tr><td><b>${esc(name)}</b>${r.closed_book ? ' <span class="pill bad">闭卷</span>' : ""}</td><td>${esc(scoreTxt)}</td><td class="muted">${esc(dt)}</td><td><a class="btn" href="exam_review.html?id=${encodeURIComponent(r.id)}" target="_blank">查看</a></td></tr>`;
+    }).join("");
+
+    const theoryRows = theoryExams.slice(0, 5).map(e => {
+      const dt = e.finishedAt ? new Date(e.finishedAt).toLocaleString() : (e.time || "");
+      return `<tr><td><b>60分钟理论模考</b></td><td>${esc(e.score)}/100（对 ${esc(e.correct)}/${esc(e.total)}）</td><td class="muted">${esc(dt)}</td><td><span class="pill ${(e.score||0)>=60?"ok":"bad"}">${(e.score||0)>=60?"及格":"待提高"}</span></td></tr>`;
+    }).join("");
+
+    document.getElementById("recentHistory").innerHTML = `
+      <table>
+        <thead><tr><th>考试项目</th><th>得分</th><th>时间</th><th>操作/状态</th></tr></thead>
+        <tbody>${practicalRows || ""}${theoryRows || ""}${(!practicalRows && !theoryRows) ? '<tr><td colspan="4" class="muted">暂无模拟考试记录，建议先完成 1 场理论模考或 1 道实操题！</td></tr>' : ""}</tbody>
+      </table>`;
+  }
+
+  renderFrameworkCompare();
+  renderModEChecklist();
+
+  Promise.all([
+    fetch("/api/exam/records", {cache:"no-store"}).then(r => r.ok ? r.json() : Promise.reject()).catch(() => null),
+    fetch("/api/beginner/grades", {cache:"no-store"}).then(r => r.ok ? r.json() : Promise.reject()).catch(() => null)
+  ]).then(([recData, gradeData]) => {
+    renderDashboard(recData ? (recData.records || []) : [], gradeData ? (gradeData.grades || {}) : {}, !!recData);
+  });
+})();
+</script>
+</body>
+</html>

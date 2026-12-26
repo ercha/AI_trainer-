@@ -45,7 +45,7 @@ window.COMPETITION_GUIDANCE={
         {title:'迁移学习',items:['torchvision.models.resnet18','requires_grad','state_dict','load_state_dict']},
         {title:'检测/分割',items:['FasterRCNN','boxes/labels target','IoU/AP50','BCEWithLogitsLoss','DeepLabV3','U-Net skip connection']}
       ],
-      must:['6.3.1','6.3.2','6.3.3'],strengthen:['6.3.4','6.3.5','6.3.6'],
+      must:['6.3.1','6.3.2','6.3.3','6.3.7'],strengthen:['6.3.4','6.3.5','6.3.6'],
       checkpoints:['先检查 batch 的 NCHW 形状和标签 dtype','训练阶段 model.train()，验证阶段 model.eval() + no_grad()','CrossEntropyLoss 输入 logits，不要提前 softmax','冻结层后确认真正可训练参数只包含预期层','检测框坐标格式要统一，分割预测 sigmoid/阈值后再计算 IoU'],
       exam:'先保证一个最小训练循环可运行，再补增强、冻结、指标和图片。深度学习题最常见失分不是网络复杂度，而是 shape、dtype、train/eval 状态和输出文件漏交。'
     },
@@ -58,7 +58,7 @@ window.COMPETITION_GUIDANCE={
         {title:'序列与翻译',items:['Transformer encoder-decoder','teacher forcing','greedy decoding','BLEU']},
         {title:'生成评价',items:['chat/completions','JSON/文本解析','LCS','ROUGE-L']}
       ],
-      must:['6.4.1','6.4.4','6.4.5'],strengthen:['6.4.2','6.4.3'],
+      must:['6.4.1','6.4.4','6.4.5','6.4.6'],strengthen:['6.4.2','6.4.3'],
       checkpoints:['训练和预测必须使用同一个向量器/词表','中文分词后再做 TF-IDF/词袋，不要直接把整句当英文空格文本处理','NER 注意实体标签或词性到人名/地名/机构名的映射','翻译任务明确 BOS/EOS、padding 和解码终止条件','API 题必须处理请求失败和返回格式异常，不能让批处理直接崩溃'],
       exam:'传统文本分类优先用稳定模板拿分；Transformer/GPT 题先把数据格式、调用和评价跑通，再追求生成质量。输出结果要可复现、可批量评测。'
     },
@@ -71,7 +71,7 @@ window.COMPETITION_GUIDANCE={
         {title:'AI 集成',items:['OpenAI 兼容 chat/completions','TF-IDF Top-K RAG','JSON 结构化输出','LoRA/PEFT']},
         {title:'工程交付',items:['time.perf_counter','batch benchmark','Tkinter','README.md','demo_script.md']}
       ],
-      must:['6.5.1','6.5.3','6.5.4','6.5.5'],strengthen:['6.5.2'],
+      must:['6.5.1','6.5.3','6.5.4','6.5.5','6.5.6'],strengthen:['6.5.2'],
       checkpoints:['开工先写出全部交付文件清单，防止代码做完却漏文件','BASE_URL/API_KEY/MODEL 等配置不能硬编码到业务逻辑','API/RAG 必须有失败兜底和可离线运行路径','性能测试明确 batch、次数、延迟和吞吐量口径','界面不是重点，但必须能操作；README 要说明启动、依赖、输入输出和演示步骤'],
       exam:'E 模块分值最高，优先保证“能跑、能测、能展示、文件齐”。如果时间不足，先完成核心功能和交付闭环，再做界面美化或模型效果优化。'
     }

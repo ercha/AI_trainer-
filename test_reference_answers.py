@@ -22,7 +22,7 @@ import serve_practice as server
 class ReferenceAnswerTests(unittest.TestCase):
     def test_all_sixty_answers_and_forty_code_answers(self):
         files = list(grading.ANSWERS.glob("*_答案.md"))
-        self.assertEqual(len(files), 72)
+        self.assertEqual(len(files), 75)
         count = 0
         for path in files:
             qid = path.stem.split("_")[0]
@@ -32,10 +32,10 @@ class ReferenceAnswerTests(unittest.TestCase):
                 if answer["code"]:
                     ast.parse(answer["code"])
                     count += 1
-        self.assertEqual(count, 52)
+        self.assertEqual(count, 55)
 
     def test_fifteen_advanced_answers_keep_complete_scaffold_and_inputs(self):
-        for qid in [f"6.{i}.{j}" for i in range(1, 6) for j in range(1, 6)] + ["6.2.6", "6.3.6"]:
+        for qid in [f"6.{i}.{j}" for i in range(1, 6) for j in range(1, 6)] + ["6.2.6", "6.3.6", "6.3.7", "6.4.6", "6.5.6"]:
             with self.subTest(qid=qid):
                 paths = [grading.ANSWERS / f"{qid}_答案.md", grading.SOURCE / qid / f"{qid}.ipynb"]
                 before = [hashlib.sha256(path.read_bytes()).hexdigest() for path in paths]

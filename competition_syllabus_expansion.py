@@ -1184,12 +1184,498 @@ plt.savefig("age_gender_prediction.png",dpi=150,bbox_inches="tight")"""
     write_answer(qid,"合成人像年龄段/性别多任务 CNN 与概率可视化",sol)
 
 
+def gen_c7(qid):
+    p = qdir(qid)
+    scenes = p / "traffic_scenes"
+    scenes.mkdir(exist_ok=True)
+    for i in range(8):
+        im = Image.new("RGB", (128, 128), (55, 60, 68))
+        dr = ImageDraw.Draw(im)
+        dr.polygon([(0, 128), (42, 64), (86, 64), (128, 128)], fill=(40, 42, 46))
+        dr.line((18 + i % 3, 126, 48, 68), fill=(245, 245, 245), width=3)
+        dr.line((110 - i % 3, 126, 80, 68), fill=(245, 245, 245), width=3)
+        if i % 2 == 0:
+            dr.ellipse((86, 20, 114, 48), fill=(220, 35, 35), outline=(255, 255, 255), width=2)
+        else:
+            dr.rectangle((14, 20, 42, 48), fill=(35, 90, 220), outline=(255, 255, 255), width=2)
+        im.save(scenes / f"road_{i:02d}.png")
+
+    det_rows = [
+        {"class": "traffic_sign", "score": 0.96, "iou": 0.82},
+        {"class": "traffic_sign", "score": 0.91, "iou": 0.74},
+        {"class": "traffic_sign", "score": 0.83, "iou": 0.35},
+        {"class": "traffic_sign", "score": 0.78, "iou": 0.66},
+        {"class": "traffic_sign", "score": 0.62, "iou": 0.58},
+        {"class": "traffic_sign", "score": 0.41, "iou": 0.22},
+        {"class": "pedestrian", "score": 0.94, "iou": 0.79},
+        {"class": "pedestrian", "score": 0.87, "iou": 0.61},
+        {"class": "pedestrian", "score": 0.75, "iou": 0.31},
+        {"class": "pedestrian", "score": 0.69, "iou": 0.55},
+        {"class": "pedestrian", "score": 0.52, "iou": 0.63},
+        {"class": "pedestrian", "score": 0.38, "iou": 0.18},
+    ]
+    pd.DataFrame(det_rows).to_csv(p / "detection_eval.csv", index=False)
+
+    starter = """import json, time
+from pathlib import Path
+import cv2
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import torch
+from torch import nn
+
+scenes = sorted(Path("traffic_scenes").glob("*.png"))
+lane_counts = []
+vis_sample = None
+t0 = time.perf_counter()
+for fp in scenes:
+    img = cv2.imread(str(fp))
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 50, 150)
+    mask = np.zeros_like(edges)
+    mask[64:, :] = 255
+    roi = cv2.bitwise_and(edges, mask)
+    # TODO 1-1：使用 cv2.HoughLinesP(roi, 1, np.pi/180, threshold=20, minLineLength=20, maxLineGap=15) 检测车道线段
+    lines = _____________
+    n_lines = 0 if lines is None else len(lines)
+    lane_counts.append({"file": fp.name, "lane_segments": n_lines})
+    if vis_sample is None:
+        vis_sample = img.copy()
+        if lines is not None:
+            for l in lines[:, 0]:
+                cv2.line(vis_sample, (int(l[0]), int(l[1])), (int(l[2]), int(l[3])), (0, 255, 0), 2)
+fps = len(scenes) / max(time.perf_counter() - t0, 1e-6)
+cv2.imwrite("lane_preview.png", vis_sample)
+
+det_df = pd.read_csv("detection_eval.csv")
+
+def compute_ap50(sub_df, total_gt=4):
+    # TODO 2-1：按 score 降序排列检测结果
+    ordered = _____________
+    tp = (ordered["iou"].to_numpy() >= 0.5).astype(float)
+    fp = 1.0 - tp
+    cum_tp = np.cumsum(tp)
+    cum_fp = np.cumsum(fp)
+    rec = cum_tp / max(total_gt, 1)
+    prec = cum_tp / np.maximum(cum_tp + cum_fp, 1e-9)
+    # TODO 2-2：按 Precision-Recall 单调包络计算 AP50 曲线下面积
+    mrec = np.concatenate(([0.0], rec, [1.0]))
+    mpre = np.concatenate(([0.0], prec, [0.0]))
+    for i in range(len(mpre) - 2, -1, -1):
+        mpre[i] = max(mpre[i], mpre[i + 1])
+    return _____________
+
+ap_by_class = {cls: compute_ap50(grp) for cls, grp in det_df.groupby("class")}
+map50 = float(np.mean(list(ap_by_class.values())))
+pd.DataFrame([{"class": k, "AP50": v} for k, v in ap_by_class.items()]).to_csv("ap_by_class.csv", index=False)
+open("map_report.json", "w", encoding="utf-8").write(json.dumps({"mAP50": map50, "ap_by_class": ap_by_class, "fps": float(fps)}, indent=2))
+
+# 轻量 DDPM 扩散模型：在 16×16 合成交通标志掩膜上练习前向加噪与去噪预测
+torch.manual_seed(42)
+base_pattern = torch.zeros(32, 16 * 16)
+grid = torch.arange(16)
+yy, xx = torch.meshgrid(grid, grid, indexing="ij")
+circle = (((yy - 7.5) ** 2 + (xx - 7.5) ** 2) <= 22.0).float().reshape(-1)
+base_pattern[:] = circle * 2.0 - 1.0
+
+T = 10
+betas = torch.linspace(0.02, 0.2, T)
+alphas = 1.0 - betas
+alpha_bar = torch.cumprod(alphas, dim=0)
+
+class Denoiser(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(257, 128), nn.ReLU(), nn.Linear(128, 256))
+    def forward(self, x_t, t_norm):
+        return self.net(torch.cat([x_t, t_norm], dim=1))
+
+model = Denoiser()
+opt = torch.optim.Adam(model.parameters(), lr=5e-3)
+loss_fn = nn.MSELoss()
+history = []
+for epoch in range(25):
+    t_idx = torch.randint(0, T, (len(base_pattern),))
+    eps = torch.randn_like(base_pattern)
+    ab = alpha_bar[t_idx].unsqueeze(1)
+    # TODO 3-1：按 DDPM 前向公式 sqrt(alpha_bar)*x0 + sqrt(1-alpha_bar)*eps 构造加噪样本 x_t
+    x_t = _____________
+    pred_eps = model(x_t, (t_idx.float() / T).unsqueeze(1))
+    # TODO 3-2：计算预测噪声与真实噪声 eps 的均方误差损失
+    loss = _____________
+    opt.zero_grad(); loss.backward(); opt.step()
+    history.append({"epoch": epoch + 1, "loss": float(loss.detach())})
+pd.DataFrame(history).to_csv("diffusion_history.csv", index=False)
+
+# TODO 4-1：从随机噪声出发执行一步或多步反向去噪采样，得到形状 (16, 16) 的生成结果
+model.eval()
+with torch.no_grad():
+    x_cur = torch.randn(1, 256)
+    for step in reversed(range(T)):
+        t_in = torch.full((1, 1), step / T)
+        eps_hat = model(x_cur, t_in)
+        a_t = alphas[step]; ab_t = alpha_bar[step]
+        x_cur = _____________
+    denoised_img = x_cur.clamp(-1, 1).reshape(16, 16).numpy()
+
+fig, ax = plt.subplots(1, 2, figsize=(6, 3))
+ax[0].imshow(circle.reshape(16, 16), cmap="gray"); ax[0].set_title("Target"); ax[0].axis("off")
+ax[1].imshow(denoised_img, cmap="gray"); ax[1].set_title("DDPM Sample"); ax[1].axis("off")
+plt.tight_layout()
+# TODO 5-1：保存扩散模型去噪对比图 diffusion_samples.png（dpi=150，bbox_inches=tight）
+_____________
+plt.show()
+print({"mAP50": map50, "fps": round(fps, 1), "final_diffusion_loss": history[-1]["loss"]})
+"""
+    sol = """cv2.HoughLinesP(roi,1,np.pi/180,threshold=20,minLineLength=20,maxLineGap=15)
+sub_df.sort_values("score",ascending=False)
+float(np.sum((mrec[1:]-mrec[:-1])*mpre[1:]))
+torch.sqrt(ab)*base_pattern+torch.sqrt(1.0-ab)*eps
+loss_fn(pred_eps,eps)
+(x_cur-(1.0-a_t)/torch.sqrt(1.0-ab_t)*eps_hat)/torch.sqrt(a_t)
+plt.savefig("diffusion_samples.png",dpi=150,bbox_inches="tight")"""
+    write_nb(qid, "车道线检测、PR 曲线 mAP 与轻量扩散去噪",
+             "结合省赛模块 C 交通视觉应用、真实 Precision-Recall 曲线 mAP50 计算、推理 FPS 评测与 DDPM 扩散模型前向加噪/反向去噪核心流程。",
+             [code_cell(starter)])
+    write_answer(qid, "车道线检测、PR 曲线 mAP 与轻量扩散去噪", sol)
+
+
+def gen_d6(qid):
+    p = qdir(qid)
+    ent_rows = [
+        {"text": "陈明前往福州大学人工智能实验室交流", "gold": "陈明|福州|福州大学"},
+        {"text": "林华在厦门大学参加深度学习论坛", "gold": "林华|厦门|厦门大学"},
+        {"text": "张伟来自泉州并在华为技术中心工作", "gold": "张伟|泉州|华为"},
+        {"text": "李娜计划到漳州调研智慧教育平台", "gold": "李娜|漳州"},
+        {"text": "王强在宁德时代参与视觉质检研发", "gold": "王强|宁德|宁德时代"},
+        {"text": "刘洋访问北京大学计算机学院", "gold": "刘洋|北京|北京大学"},
+    ]
+    pd.DataFrame(ent_rows).to_csv(p / "entity_samples.csv", index=False)
+
+    seq_rows = [
+        {"source": "学校上线智能实训平台支持在线练习与评分", "target": "上线智能实训平台"},
+        {"source": "图书馆延长晚间开放时间并新增自助借还机", "target": "图书馆延长开放"},
+        {"source": "医院部署辅助诊断模型提升影像筛查效率", "target": "医院部署辅助诊断"},
+        {"source": "工厂引入视觉缺陷检测系统降低人工漏检率", "target": "工厂引入视觉质检"},
+        {"source": "政务大厅推出智能问答助手加快业务办理", "target": "政务推出智能问答"},
+        {"source": "交通部门优化信号配时缓解高峰路段拥堵", "target": "交通优化信号配时"},
+    ]
+    pd.DataFrame(seq_rows).to_csv(p / "seq2seq_pairs.csv", index=False)
+
+    starter = """import json
+import pandas as pd
+import numpy as np
+import jieba.posseg as pseg
+import torch
+from torch import nn
+
+ent_df = pd.read_csv("entity_samples.csv")
+LEXICON = {
+    "PER": ["陈明", "林华", "张伟", "李娜", "王强", "刘洋"],
+    "LOC": ["福州", "厦门", "泉州", "漳州", "宁德", "北京"],
+    "ORG": ["福州大学", "厦门大学", "华为", "宁德时代", "北京大学"],
+}
+
+def extract_ner(text):
+    # 若环境安装了 spaCy，则优先使用 spacy.blank('zh') + entity_ruler；否则平滑回退到词典 + jieba.posseg
+    found = set()
+    try:
+        import spacy
+        nlp = spacy.blank("zh")
+        ruler = nlp.add_pipe("entity_ruler")
+        ruler.add_patterns([{"label": lab, "pattern": word} for lab, words in LEXICON.items() for word in words])
+        for ent in nlp(text).ents:
+            found.add(ent.text)
+    except Exception:
+        for words in LEXICON.values():
+            for w in words:
+                if w in text:
+                    found.add(w)
+    # TODO 1-1：补充 jieba.posseg.cut(text) 识别的 nr/ns/nt 实体并合并到 found
+    for w in _____________:
+        if w.flag in {"nr", "ns", "nt"} and len(w.word) >= 2:
+            found.add(w.word)
+    return sorted(found)
+
+tp = fp = fn = 0
+pred_list = []
+for _, row in ent_df.iterrows():
+    pred_set = set(extract_ner(str(row.text)))
+    gold_set = set(str(row.gold).split("|"))
+    tp += len(pred_set & gold_set)
+    fp += len(pred_set - gold_set)
+    fn += len(gold_set - pred_set)
+    pred_list.append("|".join(sorted(pred_set)))
+ent_df["pred"] = pred_list
+# TODO 1-2：根据 tp、fp、fn 计算实体级 F1 分数（防止除零）
+prec = tp / max(tp + fp, 1)
+rec = tp / max(tp + fn, 1)
+ner_f1 = _____________
+ent_df.to_csv("ner_eval.csv", index=False)
+
+pairs = pd.read_csv("seq2seq_pairs.csv")
+PAD, BOS, EOS = 0, 1, 2
+chars = sorted(set("".join(pairs.source.tolist() + pairs.target.tolist())))
+stoi = {c: i + 3 for i, c in enumerate(chars)}
+itos = {i: c for c, i in stoi.items()}
+max_src = max(len(x) for x in pairs.source) + 1
+max_tgt = max(len(x) for x in pairs.target) + 2
+
+def encode(text, max_len, add_bos=False):
+    ids = ([BOS] if add_bos else []) + [stoi[c] for c in text] + [EOS]
+    return ids + [PAD] * (max_len - len(ids))
+
+# TODO 2-1：将 pairs.source 与 pairs.target 分别编码为 LongTensor（target 需加 BOS）
+src = _____________
+tgt = _____________
+
+class Seq2SeqGRU(nn.Module):
+    def __init__(self, vocab_size, dim=32):
+        super().__init__()
+        self.emb = nn.Embedding(vocab_size, dim, padding_idx=PAD)
+        # TODO 3-1：定义 encoder 与 decoder 两层单向 nn.GRU(dim, dim, batch_first=True)
+        self.enc = _____________
+        self.dec = _____________
+        self.fc = nn.Linear(dim, vocab_size)
+    def forward(self, src_ids, tgt_in):
+        _, hidden = self.enc(self.emb(src_ids))
+        out, _ = self.dec(self.emb(tgt_in), hidden)
+        return self.fc(out)
+
+torch.manual_seed(42)
+model = Seq2SeqGRU(len(stoi) + 3, dim=32)
+# TODO 4-1：定义忽略 PAD 的交叉熵损失与 lr=0.02 的 Adam 优化器
+criterion = _____________
+optimizer = _____________
+for epoch in range(180):
+    optimizer.zero_grad()
+    logits = model(src, tgt[:, :-1])
+    loss = criterion(logits.reshape(-1, logits.size(-1)), tgt[:, 1:].reshape(-1))
+    loss.backward(); optimizer.step()
+
+def lcs(a, b):
+    m, n = len(a), len(b)
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+    for i in range(m):
+        for j in range(n):
+            dp[i + 1][j + 1] = dp[i][j] + 1 if a[i] == b[j] else max(dp[i][j + 1], dp[i + 1][j])
+    return dp[m][n]
+
+def rouge_l(pred, ref):
+    c = lcs(pred, ref)
+    p_v = c / max(len(pred), 1); r_v = c / max(len(ref), 1)
+    return 0.0 if p_v + r_v == 0 else 2 * p_v * r_v / (p_v + r_v)
+
+def decode_one(src_one):
+    model.eval()
+    with torch.no_grad():
+        _, hidden = model.enc(model.emb(src_one))
+        cur = torch.tensor([[BOS]], dtype=torch.long)
+        out_chars = []
+        for _ in range(max_tgt - 1):
+            step_out, hidden = model.dec(model.emb(cur), hidden)
+            nxt = int(model.fc(step_out)[0, -1].argmax())
+            if nxt == EOS:
+                break
+            if nxt in itos:
+                out_chars.append(itos[nxt])
+            cur = torch.tensor([[nxt]], dtype=torch.long)
+    return "".join(out_chars)
+
+rows = []
+for i, row in pairs.iterrows():
+    pred_text = decode_one(src[i:i+1])
+    rows.append({"source": row.source, "reference": row.target, "prediction": pred_text, "rouge_l": rouge_l(pred_text, row.target)})
+res_df = pd.DataFrame(rows)
+# TODO 5-1：保存 seq2seq_results.csv（不写索引）及 nlp_metrics.json（含 ner_f1 与 avg_rouge_l）
+_____________
+print({"ner_f1": round(ner_f1, 4), "avg_rouge_l": round(float(res_df.rouge_l.mean()), 4)})
+"""
+    sol = """pseg.cut(text)
+0.0 if prec+rec==0 else 2*prec*rec/(prec+rec)
+torch.tensor([encode(s,max_src,False) for s in pairs.source],dtype=torch.long)
+torch.tensor([encode(t,max_tgt,True) for t in pairs.target],dtype=torch.long)
+nn.GRU(dim,dim,batch_first=True)
+nn.GRU(dim,dim,batch_first=True)
+nn.CrossEntropyLoss(ignore_index=PAD)
+torch.optim.Adam(model.parameters(),lr=0.02)
+(res_df.to_csv("seq2seq_results.csv",index=False),open("nlp_metrics.json","w",encoding="utf-8").write(json.dumps({"ner_f1":float(ner_f1),"avg_rouge_l":float(res_df.rouge_l.mean())},ensure_ascii=False,indent=2)))"""
+    write_nb(qid, "spaCy/规则混合实体识别与 GRU Seq2Seq 摘要生成",
+             "掌握 spaCy 兼容实体规则管线、实体级 F1 评估，并基于 PyTorch GRU 实现 Encoder-Decoder Seq2Seq 中文摘要生成与 ROUGE-L 评测。",
+             [code_cell(starter)])
+    write_answer(qid, "spaCy/规则混合实体识别与 GRU Seq2Seq 摘要生成", sol)
+
+
+def gen_e6(qid):
+    p = qdir(qid)
+    tasks = [
+        {"task_id": "T1", "query": "请假3天需要谁审批？", "expected_tool": "query_policy", "expected_keyword": "系部审批"},
+        {"task_id": "T2", "query": "帮我计算购买 5 台单价 1200 元设备的总预算", "expected_tool": "calc_budget", "expected_keyword": "6000"},
+        {"task_id": "T3", "query": "查询明天上午实验楼 304 的实训排课", "expected_tool": "check_schedule", "expected_keyword": "图像处理"},
+        {"task_id": "T4", "query": "机房能不能带饮料进去？", "expected_tool": "query_policy", "expected_keyword": "不得携带饮料"},
+        {"task_id": "T5", "query": "计算 8 套 单价 350 元传感器的总预算", "expected_tool": "calc_budget", "expected_keyword": "2800"},
+        {"task_id": "T6", "query": "查看明天下午实验楼 306 的实训安排", "expected_tool": "check_schedule", "expected_keyword": "深度学习"},
+    ]
+    pd.DataFrame(tasks).to_csv(p / "agent_tasks.csv", index=False)
+
+    starter = '''import json, os, re, time, requests
+from pathlib import Path
+import pandas as pd
+
+POLICIES = {
+    "请假": "一天以内由班主任审批，超过一天需要系部审批。",
+    "机房": "进入机房不得携带饮料，须使用本人实训账号。",
+}
+SCHEDULES = {
+    "304": "明天上午 9:40-12:10 匠心楼304：模块A图像处理与模块B机器学习实训",
+    "306": "明天下午 14:10-16:40 匠心楼306：模块C深度学习与模块D自然语言处理实训",
+}
+
+def query_policy(topic: str) -> str:
+    for k, v in POLICIES.items():
+        if k in topic:
+            return v
+    return "未查询到对应制度"
+
+def calc_budget(qty: int, unit_price: float) -> str:
+    return json.dumps({"qty": int(qty), "unit_price": float(unit_price), "total": round(int(qty) * float(unit_price), 2)}, ensure_ascii=False)
+
+def check_schedule(room: str) -> str:
+    for k, v in SCHEDULES.items():
+        if k in str(room):
+            return v
+    return "暂无排课记录"
+
+# TODO 1-1：按 OpenAI Function Calling 规范声明 query_policy、calc_budget、check_schedule 三个工具 Schema
+TOOLS = _____________
+
+TOOL_MAP = {"query_policy": query_policy, "calc_budget": calc_budget, "check_schedule": check_schedule}
+
+def dispatch_tool(name: str, args: dict) -> str:
+    if name not in TOOL_MAP:
+        raise ValueError(f"未知工具：{name}")
+    # TODO 2-1：安全调用 TOOL_MAP[name](**args) 并返回字符串结果
+    return _____________
+
+BASE = os.getenv("OPENAI_BASE_URL", "")
+KEY = os.getenv("OPENAI_API_KEY", "")
+MODEL = os.getenv("OPENAI_MODEL", "")
+
+def offline_plan(query: str):
+    if any(k in query for k in ("预算", "总价", "计算", "单价")):
+        nums = [float(x) for x in re.findall(r"\\d+(?:\\.\\d+)?", query)]
+        return "calc_budget", {"qty": int(nums[0]) if len(nums) >= 1 else 1, "unit_price": nums[1] if len(nums) >= 2 else 0.0}
+    if any(k in query for k in ("排课", "安排", "实验楼", "304", "306")):
+        m = re.search(r"(304|306)", query)
+        return "check_schedule", {"room": m.group(1) if m else "304"}
+    return "query_policy", {"topic": query}
+
+def run_agent(query: str):
+    if BASE and KEY and MODEL:
+        try:
+            # TODO 3-1：发送包含 tools=TOOLS 的 /v1/chat/completions 请求（timeout=60）
+            resp = _____________
+            resp.raise_for_status()
+            msg = resp.json()["choices"][0]["message"]
+            if msg.get("tool_calls"):
+                tc = msg["tool_calls"][0]
+                t_name = tc["function"]["name"]
+                t_args = json.loads(tc["function"].get("arguments") or "{}")
+                obs = dispatch_tool(t_name, t_args)
+                return t_name, obs
+        except Exception:
+            pass
+    t_name, t_args = offline_plan(query)
+    obs = dispatch_tool(t_name, t_args)
+    return t_name, obs
+
+tasks_df = pd.read_csv("agent_tasks.csv")
+rows = []
+for _, r in tasks_df.iterrows():
+    t0 = time.perf_counter()
+    tool_used, output = run_agent(str(r.query))
+    dt_ms = (time.perf_counter() - t0) * 1000
+    rows.append({
+        "task_id": r.task_id,
+        "query": r.query,
+        "tool_used": tool_used,
+        "tool_ok": int(tool_used == r.expected_tool),
+        "answer_ok": int(str(r.expected_keyword) in str(output)),
+        "latency_ms": dt_ms,
+        "output": output,
+    })
+eval_df = pd.DataFrame(rows)
+# TODO 4-1：计算工具选择准确率 tool_acc、任务回答准确率 task_acc 及吞吐量 throughput_qps
+tool_acc = _____________
+task_acc = _____________
+throughput_qps = _____________
+
+WEB_APP = """from http.server import HTTPServer, BaseHTTPRequestHandler
+import json
+from urllib.parse import parse_qs, urlparse
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        q = (parse_qs(urlparse(self.path).query).get("q") or [""])[0]
+        body = json.dumps({"query": q, "status": "ok"}, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(body)
+
+if __name__ == "__main__":
+    HTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
+"""
+ARCH_DOC = f"""# 智慧校园智能体原型架构方案
+
+## 1. 需求分析
+- 业务痛点：师生需在制度查询、采购预算核算和实训室排课间反复切换。
+- 验收目标：工具路由准确率 >= 90%，单次响应 < 50ms（离线规则）或 < 3s（在线大模型）。
+
+## 2. 技术选型对比
+| 方案 | 优点 | 风险与兜底 |
+|---|---|---|
+| OpenAI Function Calling + 本地工具 | 语义泛化强、结构化可靠 | 断网时自动切换 offline_plan 兜底 |
+| 纯关键词规则 | 毫秒级响应、零外部依赖 | 复杂问法泛化较弱 |
+
+## 3. 评测摘要
+- 工具准确率：{tool_acc:.2%}
+- 任务完成率：{task_acc:.2%}
+- 吞吐量：{throughput_qps:.1f} queries/s
+"""
+TEST_DOC = f"""# 智能体原型测试报告
+
+- 评测样本数：{len(eval_df)}
+- 工具调用准确率：{tool_acc:.2%}
+- 任务回答准确率：{task_acc:.2%}
+- 平均响应延迟：{eval_df.latency_ms.mean():.3f} ms
+- 吞吐量：{throughput_qps:.1f} queries/s
+"""
+
+# TODO 5-1：保存 agent_eval.csv、agent_benchmark.json、web_app.py、architecture.md 与 test_report.md
+_____________
+print({"tool_acc": tool_acc, "task_acc": task_acc, "throughput_qps": round(throughput_qps, 1)})
+'''
+    sol = """[{"type":"function","function":{"name":"query_policy","description":"查询校园制度","parameters":{"type":"object","properties":{"topic":{"type":"string"}},"required":["topic"]}}},{"type":"function","function":{"name":"calc_budget","description":"计算采购总预算","parameters":{"type":"object","properties":{"qty":{"type":"integer"},"unit_price":{"type":"number"}},"required":["qty","unit_price"]}}},{"type":"function","function":{"name":"check_schedule","description":"查询实训室排课","parameters":{"type":"object","properties":{"room":{"type":"string"}},"required":["room"]}}}]
+str(TOOL_MAP[name](**args))
+requests.post(BASE.rstrip("/")+"/v1/chat/completions",headers={"Authorization":f"Bearer {KEY}","Content-Type":"application/json"},json={"model":MODEL,"messages":[{"role":"user","content":query}],"tools":TOOLS},timeout=60)
+float(eval_df.tool_ok.mean())
+float(eval_df.answer_ok.mean())
+len(eval_df)/max(eval_df.latency_ms.sum()/1000.0,1e-6)
+(eval_df.to_csv("agent_eval.csv",index=False),Path("agent_benchmark.json").write_text(json.dumps({"tool_acc":tool_acc,"task_acc":task_acc,"avg_latency_ms":float(eval_df.latency_ms.mean()),"throughput_qps":throughput_qps},ensure_ascii=False,indent=2),encoding="utf-8"),Path("web_app.py").write_text(WEB_APP,encoding="utf-8"),Path("architecture.md").write_text(ARCH_DOC,encoding="utf-8"),Path("test_report.md").write_text(TEST_DOC,encoding="utf-8"))"""
+    write_nb(qid, "大模型智能体（Agent）工具调用、评测与 Web 原型交付",
+             "对标省赛模块 E（30 分核心模块）：实现标准 Function Calling 工具注册表与离线可复现 Agent 规划器，完成工具路由准确率、任务完成率、延迟与吞吐量评测，并交付轻量 Web 原型、架构设计方案与测试报告。",
+             [code_cell(starter)])
+    write_answer(qid, "大模型智能体（Agent）工具调用、评测与 Web 原型交付", sol)
+
+
 def generate_expanded_questions():
     gen_a4("6.1.4"); gen_a5("6.1.5")
     gen_b4("6.2.4"); gen_b5("6.2.5"); gen_b6("6.2.6")
-    gen_c4("6.3.4"); gen_c5("6.3.5"); gen_c6("6.3.6")
-    gen_d4("6.4.4"); gen_d5("6.4.5")
-    gen_e4("6.5.4"); gen_e5("6.5.5")
+    gen_c4("6.3.4"); gen_c5("6.3.5"); gen_c6("6.3.6"); gen_c7("6.3.7")
+    gen_d4("6.4.4"); gen_d5("6.4.5"); gen_d6("6.4.6")
+    gen_e4("6.5.4"); gen_e5("6.5.5"); gen_e6("6.5.6")
 
 
 if __name__ == "__main__":

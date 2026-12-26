@@ -14,7 +14,8 @@ ANSWERS = ROOT / "人工智能训练师三级素材" / "操作题答案"
 PAGES = ROOT / "人工智能训练师三级素材" / "人工智能训练师三级考试平台模拟界面"
 QIDS = ([f"1.1.{i}" for i in range(1, 6)] + [f"2.{j}.{i}" for j in (1, 2) for i in range(1, 6)]
         + [f"3.2.{i}" for i in range(1, 6)] + [f"5.1.{i}" for i in range(1, 6)]
-        + [f"6.{j}.{i}" for j in range(1, 6) for i in range(1, 6)] + ["6.2.6", "6.3.6"])
+        + [f"6.{j}.{i}" for j in range(1, 6) for i in range(1, 6)]
+        + ["6.2.6", "6.3.6", "6.3.7", "6.4.6", "6.5.6"])
 ADVANCED_MINUTES = [
     40, 45, 45, 40, 40,
     50, 55, 55, 50, 55,
@@ -22,7 +23,7 @@ ADVANCED_MINUTES = [
     50, 55, 55, 65, 55,
     60, 65, 65, 70, 75,
 ]
-ADVANCED_EXTRA_MINUTES = {"6.2.6": 55, "6.3.6": 65}
+ADVANCED_EXTRA_MINUTES = {"6.2.6": 55, "6.3.6": 65, "6.3.7": 70, "6.4.6": 65, "6.5.6": 75}
 
 
 class PageText(HTMLParser):
@@ -600,13 +601,16 @@ def result_checks(qid, workspace, snapshot):
             "6.3.4": ["detection_metrics.json", "detection_preview.png"],
             "6.3.5": ["segmentation_metrics.json", "segmentation_preview.png", "gan_samples.png"],
             "6.3.6": ["face_multitask.pt", "multitask_predictions.csv", "age_gender_prediction.png"],
+            "6.3.7": ["lane_preview.png", "ap_by_class.csv", "map_report.json", "diffusion_history.csv", "diffusion_samples.png"],
             "6.4.3": ["topics.json", "recommendations.json", "topic_result.csv"],
             "6.4.4": ["ner_results.csv", "translation_results.csv"],
             "6.4.5": ["generation_results.csv", "rouge_report.json"],
+            "6.4.6": ["ner_eval.csv", "seq2seq_results.csv", "nlp_metrics.json"],
             "6.5.1": ["orders_clean.xlsx", "dashboard.png", "business_report.md"],
             "6.5.3": ["rag_results.csv", "rag_evaluation.md"],
             "6.5.4": ["lora_metrics.json", "benchmark.csv", "lora_adapter/adapter_config.json"],
             "6.5.5": ["app.py", "README.md", "demo_script.md", "benchmark.csv", "evaluation_results.csv"],
+            "6.5.6": ["agent_eval.csv", "agent_benchmark.json", "web_app.py", "architecture.md", "test_report.md"],
         }
         for filename in artifacts.get(qid, []):
             if filename.endswith(".csv"):
@@ -758,6 +762,30 @@ def result_checks(qid, workspace, snapshot):
             ok = ok and len(bench) == 1 and 0 <= float(bench.iloc[0].accuracy) <= 1
             ok = ok and float(bench.iloc[0].avg_latency_ms) >= 0 and float(bench.iloc[0].throughput_qps) > 0
             check("创新原型功能与性能评测", ok, "评测题完整，准确率合法，延迟/吞吐量有效", str(bench))
+        if qid == "6.3.7":
+            report = json.loads((workspace / "map_report.json").read_text(encoding="utf-8"))
+            hist = pd.read_csv(workspace / "diffusion_history.csv")
+            ok = (0 <= float(report.get("mAP50", -1)) <= 1 and float(report.get("fps", 0)) > 0
+                  and len(hist) >= 5 and np.isfinite(hist["loss"]).all()
+                  and snapshot.get("training_steps", 0) > 0 and snapshot.get("parameters_changed") is True)
+            check("交通检测 mAP50 与扩散去噪训练", ok, "mAP50 位于 [0,1]、FPS>0，且 DDPM 发生实际权重更新", str(report))
+        if qid == "6.4.6":
+            metrics = json.loads((workspace / "nlp_metrics.json").read_text(encoding="utf-8"))
+            seq = pd.read_csv(workspace / "seq2seq_results.csv")
+            ok = (len(seq) == len(pd.read_csv(workspace / "seq2seq_pairs.csv"))
+                  and 0 <= float(metrics.get("ner_f1", -1)) <= 1
+                  and 0 <= float(metrics.get("avg_rouge_l", -1)) <= 1
+                  and seq["rouge_l"].between(0, 1).all())
+            check("实体识别 F1 与 Seq2Seq ROUGE-L", ok, "NER F1 与 Seq2Seq ROUGE-L 均位于 [0,1] 且结果完整", str(metrics))
+        if qid == "6.5.6":
+            bench = json.loads((workspace / "agent_benchmark.json").read_text(encoding="utf-8"))
+            ev = pd.read_csv(workspace / "agent_eval.csv")
+            ok = (len(ev) == len(pd.read_csv(workspace / "agent_tasks.csv"))
+                  and {"tool_used", "tool_ok", "answer_ok", "latency_ms"}.issubset(ev.columns)
+                  and 0 <= float(bench.get("tool_acc", -1)) <= 1
+                  and 0 <= float(bench.get("task_acc", -1)) <= 1
+                  and float(bench.get("throughput_qps", 0)) > 0)
+            check("智能体工具调用与原型交付评测", ok, "工具调用准确率、任务完成率与吞吐量均有效且交付齐全", str(bench))
         if qid == "6.2.1":
             selection = pd.read_csv(workspace / "k_selection.csv")
             clusters = pd.read_csv(workspace / "customer_clusters.csv")

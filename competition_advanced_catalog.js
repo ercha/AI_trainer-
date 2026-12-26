@@ -1,9 +1,9 @@
 window.ADVANCED_UNITS=[
 {id:'6.1',name:'竞赛强化 A·图像处理技术',count:5},
 {id:'6.2',name:'竞赛强化 B·机器学习',count:6},
-{id:'6.3',name:'竞赛强化 C·深度学习',count:6},
-{id:'6.4',name:'竞赛强化 D·自然语言处理',count:5},
-{id:'6.5',name:'竞赛强化 E·AI创新项目',count:5}
+{id:'6.3',name:'竞赛强化 C·深度学习',count:7},
+{id:'6.4',name:'竞赛强化 D·自然语言处理',count:6},
+{id:'6.5',name:'竞赛强化 E·AI创新项目',count:6}
 ];
 
 window.ADVANCED_DETAILS={
@@ -333,22 +333,58 @@ window.ADVANCED_DETAILS={
   'TODO 4：Softmax 得到两个任务的概率；取得预测类别编号',
   'TODO 5：标题同时写出性别、年龄段及两项概率；以 150 dpi 保存 age_gender_prediction.png（bbox_inches=tight）'
  ]
+},
+'6.3.7':{
+ title:'车道线检测、PR 曲线 mAP 与轻量扩散去噪',
+ tags:['车道线','HoughLinesP','mAP50','DDPM扩散模型','PyTorch'],
+ taskText:'围绕省赛模块 C 交通视觉应用、真实 Precision-Recall 曲线 mAP50 计算、推理 FPS 评测以及 DDPM 扩散模型前向加噪/反向去噪核心流程。',
+ req:[
+  'TODO 1：使用 cv2.HoughLinesP(roi, 1, np.pi/180, threshold=20, minLineLength=20, maxLineGap=15) 检测车道线段',
+  'TODO 2：按 score 降序排列检测结果；按 Precision-Recall 单调包络计算 AP50 曲线下面积',
+  'TODO 3：按 DDPM 前向公式 sqrt(alpha_bar)*x0 + sqrt(1-alpha_bar)*eps 构造加噪样本 x_t；计算预测噪声与真实噪声 eps 的均方误差损失',
+  'TODO 4：从随机噪声出发执行反向去噪采样，得到形状 (16, 16) 的生成结果',
+  'TODO 5：保存扩散模型去噪对比图 diffusion_samples.png（dpi=150，bbox_inches=tight）'
+ ]
+},
+'6.4.6':{
+ title:'spaCy/规则混合实体识别与 GRU Seq2Seq 摘要生成',
+ tags:['spaCy','NER','F1','GRU','Seq2Seq','ROUGE-L'],
+ taskText:'掌握 spaCy 兼容实体规则管线与实体级 F1 评估，并使用 PyTorch GRU 构建 Encoder-Decoder Seq2Seq 模型完成中文摘要生成与 ROUGE-L 评测。',
+ req:[
+  'TODO 1：补充 jieba.posseg.cut(text) 识别的 nr/ns/nt 实体并合并；根据 tp、fp、fn 计算实体级 F1 分数',
+  'TODO 2：将 pairs.source 与 pairs.target 分别编码为 LongTensor（target 需加 BOS）',
+  'TODO 3：定义 encoder 与 decoder 两层单向 nn.GRU(dim, dim, batch_first=True)',
+  'TODO 4：定义忽略 PAD 的交叉熵损失与 lr=0.02 的 Adam 优化器',
+  'TODO 5：保存 seq2seq_results.csv（不写索引）及 nlp_metrics.json（含 ner_f1 与 avg_rouge_l）'
+ ]
+},
+'6.5.6':{
+ title:'大模型智能体（Agent）工具调用、评测与 Web 原型交付',
+ tags:['Agent智能体','Function Calling','工具调用','Web原型','架构文档'],
+ taskText:'对标省赛模块 E（30 分核心模块）：实现标准 Function Calling 工具注册表与离线可复现 Agent 规划器，完成工具路由准确率、任务完成率、延迟与吞吐量评测，并交付轻量 Web 原型、架构方案与测试报告。',
+ req:[
+  'TODO 1：按 OpenAI Function Calling 规范声明 query_policy、calc_budget、check_schedule 三个工具 Schema',
+  'TODO 2：安全调用 TOOL_MAP[name](**args) 并返回字符串结果',
+  'TODO 3：发送包含 tools=TOOLS 的 /v1/chat/completions 请求（timeout=60）',
+  'TODO 4：计算工具选择准确率 tool_acc、任务回答准确率 task_acc 及吞吐量 throughput_qps',
+  'TODO 5：保存 agent_eval.csv、agent_benchmark.json、web_app.py、architecture.md 与 test_report.md'
+ ]
 }
 };
 
 const REAL_EXAM_INPUTS={
 '6.1.1':'input_images/*.jpg','6.1.2':'road_images/*.jpg','6.1.3':'defect_images/*.png','6.1.4':'color_images/*.jpg','6.1.5':'ground_truth.csv',
 '6.2.1':'customer_behavior.csv','6.2.2':'telecom_churn.csv','6.2.3':'housing.csv','6.2.4':'classification.csv','6.2.5':'cluster_features.csv','6.2.6':'portrait_images/',
-'6.3.1':'shape_images/','6.3.2':'flower_images/','6.3.3':'scene_images/','6.3.4':'annotations.csv','6.3.5':'seg_images/*.png','6.3.6':'face_attributes/',
-'6.4.1':'news_train.csv','6.4.2':'reviews.csv','6.4.3':'corpus_news.csv','6.4.4':'translation_pairs.csv','6.4.5':'generation_tasks.csv',
-'6.5.1':'orders.json','6.5.2':'complaints.csv','6.5.3':'questions.csv','6.5.4':'lora_train.npz','6.5.5':'eval_questions.csv'
+'6.3.1':'shape_images/','6.3.2':'flower_images/','6.3.3':'scene_images/','6.3.4':'annotations.csv','6.3.5':'seg_images/*.png','6.3.6':'face_attributes/','6.3.7':'detection_eval.csv',
+'6.4.1':'news_train.csv','6.4.2':'reviews.csv','6.4.3':'corpus_news.csv','6.4.4':'translation_pairs.csv','6.4.5':'generation_tasks.csv','6.4.6':'entity_samples.csv',
+'6.5.1':'orders.json','6.5.2':'complaints.csv','6.5.3':'questions.csv','6.5.4':'lora_train.npz','6.5.5':'eval_questions.csv','6.5.6':'agent_tasks.csv'
 };
 const REAL_EXAM_PLOTS={
 '6.1.1':'basic_processing_chart.png','6.1.2':'detection_summary_chart.png','6.1.3':'defect_area_chart.png','6.1.4':'red_object_chart.png','6.1.5':'template_error_chart.png',
 '6.2.1':'k_selection_chart.png','6.2.2':'churn_metrics_chart.png','6.2.3':'house_model_chart.png','6.2.4':'classifier_f1_chart.png','6.2.5':'cluster_score_chart.png','6.2.6':'portrait_confidence_chart.png',
-'6.3.1':'cnn_loss_chart.png','6.3.2':'flower_split_chart.png','6.3.3':'scene_split_chart.png','6.3.4':'detection_metrics_chart.png','6.3.5':'segmentation_iou_chart.png','6.3.6':'face_multitask_confidence_chart.png',
-'6.4.1':'news_class_chart.png','6.4.2':'review_label_chart.png','6.4.3':'topic_distribution_chart.png','6.4.4':'bleu_chart.png','6.4.5':'rouge_chart.png',
-'6.5.1':'order_category_chart.png','6.5.2':'complaint_priority_chart.png','6.5.3':'rag_score_chart.png','6.5.4':'lora_throughput_chart.png','6.5.5':'prototype_eval_chart.png'
+'6.3.1':'cnn_loss_chart.png','6.3.2':'flower_split_chart.png','6.3.3':'scene_split_chart.png','6.3.4':'detection_metrics_chart.png','6.3.5':'segmentation_iou_chart.png','6.3.6':'face_multitask_confidence_chart.png','6.3.7':'map_ap_chart.png',
+'6.4.1':'news_class_chart.png','6.4.2':'review_label_chart.png','6.4.3':'topic_distribution_chart.png','6.4.4':'bleu_chart.png','6.4.5':'rouge_chart.png','6.4.6':'seq2seq_rouge_chart.png',
+'6.5.1':'order_category_chart.png','6.5.2':'complaint_priority_chart.png','6.5.3':'rag_score_chart.png','6.5.4':'lora_throughput_chart.png','6.5.5':'prototype_eval_chart.png','6.5.6':'agent_latency_chart.png'
 };
 const FINAL_TODO_GROUPS={'6.5.1':7,'6.5.2':7,'6.5.3':7};
 const MODULE_DATA_RULE={

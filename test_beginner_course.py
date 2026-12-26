@@ -148,10 +148,20 @@ class BeginnerCourseTests(unittest.TestCase):
     def test_beginner_page_assets_and_exam_deeplink(self):
         page = (ROOT / "beginner_course.html").read_text(encoding="utf-8")
         self.assertIn("beginner_course_data.js", page)
+        self.assertIn("beginner_debug_cards.js", page)
+        self.assertIn("competition_dashboard.html", page)
         self.assertIn("beginner_course_app.js", page)
         app = (ROOT / "beginner_course_app.js").read_text(encoding="utf-8")
         self.assertIn("practice.html?question=", app)
+        self.assertIn("/api/beginner/jupyter/start", app)
+        self.assertIn("BEGINNER_DEBUG_CARDS", app)
         self.assertIn("localStorage", app)
+
+    def test_debug_cards_cover_all_five_modules(self):
+        script = (ROOT / "beginner_debug_cards.js").read_text(encoding="utf-8")
+        for mod in "ABCDE":
+            for idx in (1, 2, 3):
+                self.assertIn(f'"{mod}-D{idx}"', script)
 
 
 class TorchInstallerTests(unittest.TestCase):

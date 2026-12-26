@@ -27,16 +27,19 @@ INPUT_SPECS = {
     "6.3.4": ("csv", "annotations.csv", "", "目标检测标注"),
     "6.3.5": ("image", "seg_images", "*.png", "分割图像"),
     "6.3.6": ("imagefolder", "face_attributes", "", "合成人像年龄段/性别数据集"),
+    "6.3.7": ("csv", "detection_eval.csv", "", "交通目标检测评测数据"),
     "6.4.1": ("csv", "news_train.csv", "", "新闻分类语料"),
     "6.4.2": ("csv", "reviews.csv", "", "商品评论数据"),
     "6.4.3": ("csv", "corpus_news.csv", "", "新闻主题语料"),
     "6.4.4": ("csv", "translation_pairs.csv", "", "翻译语料"),
     "6.4.5": ("csv", "generation_tasks.csv", "", "文本生成任务"),
+    "6.4.6": ("csv", "entity_samples.csv", "", "中文实体识别样本"),
     "6.5.1": ("json", "orders.json", "", "订单 JSON"),
     "6.5.2": ("csv", "complaints.csv", "", "投诉数据"),
     "6.5.3": ("csv", "questions.csv", "", "RAG 评测问题"),
     "6.5.4": ("npz", "lora_train.npz", "", "LoRA 训练数组"),
     "6.5.5": ("csv", "eval_questions.csv", "", "原型评测问题"),
+    "6.5.6": ("csv", "agent_tasks.csv", "", "智能体评测任务"),
 }
 
 PLOT_SPECS = {
@@ -57,16 +60,19 @@ PLOT_SPECS = {
     "6.3.4": ("json_detection", "detection_metrics.json", "", "", "目标检测指标", "Score", "detection_metrics_chart.png"),
     "6.3.5": ("json_iou", "segmentation_metrics.json", "", "", "语义分割 IoU", "IoU", "segmentation_iou_chart.png"),
     "6.3.6": ("csv_bar_index", "multitask_predictions.csv", "sample", "gender_confidence", "多任务人像性别预测置信度", "Probability", "face_multitask_confidence_chart.png"),
+    "6.3.7": ("csv_bar", "ap_by_class.csv", "class", "AP50", "交通目标各类别 AP50", "AP50", "map_ap_chart.png"),
     "6.4.1": ("input_count", "", "label", "", "新闻类别样本分布", "Samples", "news_class_chart.png"),
     "6.4.2": ("input_count", "", "label", "", "评论情感标签分布", "Samples", "review_label_chart.png"),
     "6.4.3": ("csv_count", "topic_result.csv", "dominant_topic", "", "LDA 主主题分布", "Documents", "topic_distribution_chart.png"),
     "6.4.4": ("csv_bar_index", "translation_results.csv", "source", "bleu2", "翻译 BLEU-2 结果", "BLEU-2", "bleu_chart.png"),
     "6.4.5": ("csv_group", "generation_results.csv", "task", "rouge_l", "各生成任务平均 ROUGE-L", "ROUGE-L", "rouge_chart.png"),
+    "6.4.6": ("csv_bar_index", "seq2seq_results.csv", "source", "rouge_l", "Seq2Seq 摘要 ROUGE-L", "ROUGE-L", "seq2seq_rouge_chart.png"),
     "6.5.1": ("input_count", "", "category", "", "订单品类分布", "Orders", "order_category_chart.png"),
     "6.5.2": ("core_count", "", "priority", "", "投诉优先级分布", "Complaints", "complaint_priority_chart.png"),
     "6.5.3": ("csv_bar_index", "rag_results.csv", "question", "score", "RAG 关键词覆盖率", "Score", "rag_score_chart.png"),
     "6.5.4": ("csv_line", "benchmark.csv", "batch", "throughput", "LoRA 推理吞吐量", "Samples/s", "lora_throughput_chart.png"),
     "6.5.5": ("csv_bar_index", "evaluation_results.csv", "question", "correct", "智慧校园原型评测结果", "Correct", "prototype_eval_chart.png"),
+    "6.5.6": ("csv_bar", "agent_eval.csv", "task_id", "latency_ms", "智能体任务响应延迟", "Latency (ms)", "agent_latency_chart.png"),
 }
 
 FINAL_TODO_GROUPS = {

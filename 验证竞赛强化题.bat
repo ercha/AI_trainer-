@@ -19,5 +19,5 @@ if errorlevel 1 (
 )
 
 echo.
-echo 27 道竞赛强化题本地验证通过
+echo 30 道竞赛强化题本地验证通过
 pause

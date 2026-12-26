@@ -19,7 +19,7 @@ import serve_practice as server
 
 class StructuralTests(unittest.TestCase):
     def test_all_forty_questions_have_rules_and_durations(self):
-        self.assertEqual(len(server.QUESTION_PROFILES), 52)
+        self.assertEqual(len(server.QUESTION_PROFILES), 55)
         for qid in grading.QIDS:
             with self.subTest(qid=qid):
                 self.assertTrue(grading.reference_rules(qid)[0])
@@ -91,6 +91,51 @@ class StructuralTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             checks = grading.result_checks("3.2.2",Path(folder),snapshot)
         self.assertTrue(any(not c["ok"] and "argmax" in c["label"] for c in checks))
+
+    def test_closed_book_hint_stripping_keeps_code_and_blanks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            nb_path = Path(folder) / "sample.ipynb"
+            nb = {
+                "nbformat": 4,
+                "nbformat_minor": 5,
+                "metadata": {},
+                "cells": [
+                    {"cell_type": "markdown", "source": ["# 题面保持不变\n"]},
+                    {"cell_type": "code", "source": [
+                        "# TODO 1-1：使用 cv2.resize 缩放到 (320, 240)\n",
+                        "# 提示：注意宽高顺序\n",
+                        "out = _____________\n",
+                    ]},
+                ],
+            }
+            nb_path.write_text(json.dumps(nb, ensure_ascii=False), encoding="utf-8")
+            count = server._strip_notebook_hints(nb_path)
+            self.assertEqual(count, 2)
+            updated = json.loads(nb_path.read_text(encoding="utf-8"))
+            code = "".join(updated["cells"][1]["source"])
+            self.assertNotIn("cv2.resize", code)
+            self.assertIn("闭卷模式已隐藏提示", code)
+            self.assertIn("out = _____________", code)
+            self.assertEqual(grading.placeholders(updated), 1)
+
+    def test_beginner_jupyter_status_and_system_bundle_modes(self):
+        http = server.ThreadingHTTPServer(("127.0.0.1", 0), server.PracticalHandler)
+        thread = threading.Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{http.server_port}"
+            with urlopen(base + "/api/beginner/jupyter/status", timeout=10) as resp:
+                data = json.load(resp)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["port"], server.BEGINNER_JUPYTER_PORT)
+            with urlopen(base + "/api/system/status", timeout=10) as resp:
+                sys_data = json.load(resp)["system"]
+            self.assertIn("morning_abe", sys_data["bundle_modes"])
+            self.assertIn("afternoon_cd", sys_data["bundle_modes"])
+        finally:
+            http.shutdown()
+            http.server_close()
+            thread.join()
 
 
 class ExecutionTests(unittest.TestCase):
@@ -186,6 +231,41 @@ class ExecutionTests(unittest.TestCase):
                 r = self.run_answer(qid, n)
                 self.assertFalse(r["auto_errors"], r["auto_errors"])
                 self.assertEqual(r["score"], 100, [c for c in r["checks"] if not c["ok"]])
+
+    def test_new_provincial_blindspot_exercises_score_100(self):
+        for qid in ("6.3.7", "6.4.6", "6.5.6"):
+            with self.subTest(qid=qid):
+                n = self.completed_advanced_notebook(qid)
+                with patch.dict(os.environ, {"OPENAI_BASE_URL": "", "OPENAI_API_KEY": "", "OPENAI_MODEL": ""}):
+                    r = self.run_answer(qid, n)
+                self.assertFalse(r["auto_errors"], r["auto_errors"])
+                self.assertEqual(r["score"], 100, [c for c in r["checks"] if not c["ok"]])
+
+    def test_bundle_exam_weighted_scoring(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ws = Path(folder)
+            items = []
+            for code, name, qid, weight in (("A", "数据采集", "1.1.1", 20), ("B", "机器学习", "2.1.1", 20)):
+                sub_name = f"{code}_{qid}"
+                sub = ws / sub_name
+                shutil.copytree(grading.SOURCE / qid, sub)
+                nb = sub / f"{qid}.ipynb"
+                nb.write_text(json.dumps(audit.answer_notebook(qid), ensure_ascii=False), encoding="utf-8")
+                items.append({
+                    "code": code, "name": name, "qid": qid, "weight": weight,
+                    "subdir": sub_name, "notebook": nb.name, "rel_notebook": f"{sub_name}/{nb.name}",
+                    "initial_files": sorted(server._list_relative_files(sub)),
+                })
+            report = server._analyze_bundle({
+                "workspace": ws,
+                "mode": "morning_abe",
+                "mode_label": "省赛测试连考",
+                "bundle_total_weight": 40,
+                "bundle_items": items,
+            })
+            self.assertEqual(report["score"], 100)
+            self.assertEqual(report["bundle_weighted_score"], 40.0)
+            self.assertEqual(len(report["bundle_reports"]), 2)
 
     def test_two_offline_ai_routes_and_rag_metrics(self):
         for qid in ("6.5.1", "6.5.3"):

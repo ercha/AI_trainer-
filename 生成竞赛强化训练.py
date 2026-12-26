@@ -868,10 +868,10 @@ sum(k in a for k in keys)/len(keys)"""
     write_answer(qid,title,sol)
 
 def generate(force=False):
-    marker=SRC/".advanced_competition_v7"
+    marker=SRC/".advanced_competition_v8"
     upgrading = not marker.exists()
-    for qid in [*[f"6.{j}.{i}" for j in range(1,6) for i in range(1,6)], "6.2.6", "6.3.6"]:
-        # 首次升级到 v7 时清理旧强化题目录，避免旧版题目和代码排版残留。
+    for qid in [*[f"6.{j}.{i}" for j in range(1,6) for i in range(1,6)], "6.2.6", "6.3.6", "6.3.7", "6.4.6", "6.5.6"]:
+        # 首次升级到 v8 时清理旧强化题目录，避免旧版题目和代码排版残留。
         if (force or upgrading) and (SRC/qid).exists(): shutil.rmtree(SRC/qid)
     gen_a1("6.1.1"); gen_a2("6.1.2"); gen_a3("6.1.3")
     gen_b("6.2.1","cluster"); gen_b("6.2.2","churn"); gen_b("6.2.3","house")
@@ -880,9 +880,9 @@ def generate(force=False):
     gen_e("6.5.1",1); gen_e("6.5.2",2); gen_e("6.5.3",3)
     generate_expanded_questions()
     marker.write_text("generated\n",encoding="utf-8")
-    for legacy in (SRC/".advanced_competition_v1", SRC/".advanced_competition_v2", SRC/".advanced_competition_v3", SRC/".advanced_competition_v4", SRC/".advanced_competition_v5", SRC/".advanced_competition_v6"):
+    for legacy in (SRC/".advanced_competition_v1", SRC/".advanced_competition_v2", SRC/".advanced_competition_v3", SRC/".advanced_competition_v4", SRC/".advanced_competition_v5", SRC/".advanced_competition_v6", SRC/".advanced_competition_v7"):
         legacy.unlink(missing_ok=True)
-    print("已生成 27 道竞赛强化训练题：原 6.1.1 ~ 6.5.5，并新增 6.2.6 / 6.3.6")
+    print("已生成 30 道竞赛强化训练题：6.1.1~6.5.5，以及 6.2.6、6.3.6、6.3.7、6.4.6、6.5.6")
 
 if __name__=="__main__":
     ap=argparse.ArgumentParser()
